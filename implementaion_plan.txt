@@ -1,0 +1,110 @@
+Here is the entire implementation plan in a clean, unified text block that you can copy all at once and save or hand over to Antigravity.
+
+```text
+=====================================================================
+IMPLEMENTATION PLAN: DOWNSCALED TRAFFIC SIGNAL OPTIMIZATION FROM SCRATCH
+=====================================================================
+
+PROJECT FOCUS:
+Optimizing a single isolated intersection node from scratch using standard 
+Gymnasium wrappers, SUMO, and the PPO algorithm. This eliminates multi-node
+dependencies, shrinking the observation space into a noise-free vector.
+
+---------------------------------------------------------------------
+PHASE 1: ENVIRONMENT & SIMULATION ASSETS SETUP (SUMO)
+---------------------------------------------------------------------
+The goal of this phase is to establish a lightweight, single-junction 
+traffic environment from scratch.
+
+1.1 Network Architecture Generation
+- Use SUMO's 'netgenerate' command-line utility to generate a perfect 1x1 
+  cross-intersection (grid network). 
+- Command:
+  netgenerate --grid --grid.number=1 --grid.length=150 --tls.guess=true --output-file=mini_map.net.xml
+- This setup automatically provisions exactly ONE localized Traffic Light 
+  Controller (ID: 'C0') with 4 approaching directions.
+
+1.2 Route Demand Generation (mini_routes.rou.xml)
+- Hand-write a deterministic traffic profile script to bypass chaotic, 
+  randomized bottlenecks early in development.
+- Configure steady flow rates where 1 vehicle spawns every 4 seconds from 
+  all 4 primary approaches (North, South, East, West).
+- Map straight routes explicitly across the node to test basic coordination 
+  before introducing complex turning probabilities.
+
+1.3 System Configurations (mini_traffic.sumocfg)
+- Create a master configuration file that binds 'mini_map.net.xml' and 
+  'mini_routes.rou.xml'.
+- Cap simulation time bounds to 3600 seconds per epoch run.
+- Write a 10-line verification script utilizing TraCI (traci.start()) to 
+  manually step through the first 100 simulation loops to ensure cars flow 
+  without runtime collision exceptions.
+
+---------------------------------------------------------------------
+PHASE 2: THE CUSTOM GYMNASIUM WRAPPER
+---------------------------------------------------------------------
+Build a highly efficient, custom OpenAI/Gymnasium subclass environment 
+wrapping the TraCI execution layer.
+
+2.1 Streamlined 17-Dimensional State Vector
+By isolating a single node, drop the feature vector size from the old 
+192 dimensions down to exactly 17 focused inputs:
+- Dimensions [0 to 7]: Halting vehicle counts (Queue Lengths) across 8 lanes 
+  (4 approach directions x 2 lanes per approach). Normalized against a max 
+  expected queue of 30.
+- Dimensions [8 to 15]: Total accumulated waiting times across the same 8 
+  incoming lanes. Normalized against a max expected wait of 300 seconds.
+- Dimension [16]: The current active phase index of the traffic light.
+
+2.2 Action Space Mapping
+- Establish a discrete action space of size 4 (spaces.Discrete(4)).
+- Map indices directly to the four cardinal green signal pairings:
+  * Action 0: North-South Straight Green Phase
+  * Action 1: North-South Left-Turn Green Phase
+  * Action 2: East-West Straight Green Phase
+  * Action 3: East-West Left-Turn Green Phase
+
+2.3 Cost Matrix & Reward Engineering
+- Set up a highly reactive cost reward function targeting delay reduction:
+  Reward = -Sum(waiting_time_per_lane)
+- Because there are no downstream junctions, the agent gets immediate, 
+  unambiguous feedback for clearing lanes.
+
+---------------------------------------------------------------------
+PHASE 3: PIPELINE EXECUTION & AGENT TRAINING
+---------------------------------------------------------------------
+Plug the clean 17-dimensional environment straight into an RL pipeline.
+
+3.1 Stable-Baselines3 Setup
+- Import Proximal Policy Optimization (PPO) using an 'MlpPolicy'.
+- Use compact network dimensions like policy_kwargs=dict(net_arch=[64, 64]) 
+  which are optimized for quick calculations over smaller input streams.
+
+3.2 Training & Benchmarking
+- Execute small training iterations spanning 20,000 to 50,000 timesteps.
+- Create a parallel script that runs the single intersection under SUMO's 
+  internal default fixed-time pattern to establish a baseline.
+- Log average delay per vehicle to serve as your control evaluation metric.
+
+---------------------------------------------------------------------
+PHASE 4: EVALUATION & REPORTING UPDATES
+---------------------------------------------------------------------
+Examine agent behavior and align presentation slides with the new approach.
+
+4.1 Metric Plots
+- Validate the trained agent across 10 evaluation runs.
+- Use Matplotlib to compare "Fixed-Time Baseline" vs. "Optimized PPO" performance 
+  for Average Waiting Time and System Throughput.
+
+4.2 Slide Deck Alignments
+- Methodology Slide: Update references from "complex 10-intersection network" 
+  and "192-dim vector" to "Targeted single-intersection urban road framework 
+  using an optimized 17-dimensional state vector for accelerated convergence."
+- Limitations Slide: Pivot the narrative to highlight this downscaling as 
+  a logical milestones choice:
+  * Current Phase: "Phase 1 emphasizes micro-optimization of an isolated 
+    traffic intersection node to lock down core pipeline stability."
+  * Future Work: "Scaling the proven PPO control layer out to complex macro-level 
+    metropolitan corridors containing 30+ coupled signals."
+
+```

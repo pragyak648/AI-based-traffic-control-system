@@ -1,0 +1,67 @@
+{
+    "trials": [
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        },
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        },
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        },
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        },
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        },
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        },
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        },
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        },
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        },
+        {
+            "avg_wait": 228.48222222222222,
+            "throughput": 3557,
+            "avg_queue": 1.9524652777777778,
+            "total_vehs": 3600
+        }
+    ],
+    "mean_avg_wait": 228.48222222222225,
+    "mean_throughput": 3557.0,
+    "mean_avg_queue": 1.9524652777777773
+}

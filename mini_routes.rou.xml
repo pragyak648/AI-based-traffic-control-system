@@ -1,0 +1,13 @@
+<routes>
+    <vType id="car" accel="2.6" decel="4.5" sigma="0.5" length="5.0" minGap="2.5" maxSpeed="13.89" />
+    
+    <route id="r_ns" edges="top0A0 A0bottom0" />
+    <route id="r_sn" edges="bottom0A0 A0top0" />
+    <route id="r_ew" edges="right0A0 A0left0" />
+    <route id="r_we" edges="left0A0 A0right0" />
+
+    <flow id="f_ns" type="car" route="r_ns" begin="0" end="3600" period="4" departLane="best" />
+    <flow id="f_sn" type="car" route="r_sn" begin="0" end="3600" period="4" departLane="best" />
+    <flow id="f_ew" type="car" route="r_ew" begin="0" end="3600" period="4" departLane="best" />
+    <flow id="f_we" type="car" route="r_we" begin="0" end="3600" period="4" departLane="best" />
+</routes>
