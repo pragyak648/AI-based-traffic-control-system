@@ -1,0 +1,783 @@
+/* === CSS Variables & Theming === */
+:root {
+    /* Color Palette */
+    --primary: #0A2540;        /* Deep Space Blue */
+    --primary-light: #1A3C6B;
+    --secondary: #0066FF;      /* vibrant Blue */
+    --secondary-hover:#0052cc;
+    --accent: #00E5FF;         /* Cyan Accent */
+    
+    /* UI Colors */
+    --bg-color: #F4F7FB;
+    --card-bg: #FFFFFF;
+    --text-main: #1D2939;
+    --text-muted: #667085;
+    --border-color: #EAECF0;
+    
+    /* Semantic Colors */
+    --success: #12B76A;
+    --success-bg: #D1FADF;
+    --danger: #F04438;
+    --danger-bg: #FEE4E2;
+    --warning: #F79009;
+    --warning-bg: #FEF0C7;
+    
+    /* Shadows & Effects */
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+    --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -2px rgba(0,0,0,0.05);
+    --shadow-lg: 0 12px 24px -4px rgba(0, 102, 255, 0.08);
+    --glass-border: rgba(255, 255, 255, 0.4);
+}
+
+/* === Reset & Typography === */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Outfit', sans-serif;
+}
+
+body {
+    background-color: var(--bg-color);
+    color: var(--text-main);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+}
+
+/* === Hero Section === */
+.hero {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+    position: relative;
+    padding: 4rem 1.5rem;
+    text-align: center;
+    color: white;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+}
+
+.hero-glow {
+    position: absolute;
+    top: -50%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(0, 229, 255, 0.15) 0%, rgba(0,0,0,0) 70%);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.hero-content {
+    position: relative;
+    z-index: 2;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.hero-title {
+    font-size: 2.5rem;
+    font-weight: 800;
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.02em;
+}
+
+.hero-subtitle {
+    font-size: 1.125rem;
+    color: rgba(255, 255, 255, 0.85);
+    margin-bottom: 2rem;
+    font-weight: 400;
+}
+
+/* === Buttons === */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-primary {
+    background-color: var(--card-bg);
+    color: var(--secondary);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.btn-primary:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+}
+
+.btn-primary:disabled {
+    opacity: 0.8;
+    cursor: not-allowed;
+}
+
+.btn-secondary {
+    background-color: var(--primary-light);
+    color: white;
+}
+
+.btn-secondary:hover {
+    background-color: var(--primary);
+}
+
+.btn-icon {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 0.25rem;
+    transition: transform 0.3s ease;
+}
+
+.w-100 { width: 100%; }
+.mt-4 { margin-top: 1.5rem; }
+
+/* === Progress Bar (Task 3.2b) === */
+.progress-container {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    max-width: 400px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.progress-bar {
+    flex: 1;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 100px;
+    overflow: hidden;
+    backdrop-filter: blur(4px);
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--success) 100%);
+    border-radius: 100px;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.4);
+}
+
+.progress-text {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
+    min-width: 45px;
+    text-align: right;
+}
+
+/* === Dashboard Layout === */
+.dashboard {
+    max-width: 1400px;
+    margin: -3rem auto 3rem;
+    padding: 0 1.5rem;
+    display: grid;
+    grid-template-columns: 300px 1fr 340px;
+    grid-template-areas: 
+        "controls simulation ai"
+        "controls simulation results"
+        "history history history";
+    gap: 1.5rem;
+    position: relative;
+    z-index: 10;
+}
+
+/* Specific Grid Assignments */
+.controls-panel { grid-area: controls; }
+.simulation-panel { grid-area: simulation; }
+.ai-panel { grid-area: ai; }
+.results-panel { grid-area: results; }
+.history-panel { grid-area: history; }
+
+/* === Cards === */
+.card {
+    background: var(--card-bg);
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-md);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.glass-card {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+}
+
+.card-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.card-header h2 {
+    font-size: 1.125rem;
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.card-header h2 i {
+    color: var(--secondary);
+}
+
+.card-body {
+    padding: 1.5rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* === Controls Panel === */
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-group label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 0.5rem;
+}
+
+.segmented-control {
+    display: flex;
+    background: var(--bg-color);
+    border-radius: 8px;
+    padding: 0.25rem;
+    border: 1px solid var(--border-color);
+}
+
+.segmented-control input[type="radio"] {
+    display: none;
+}
+
+.segmented-control label {
+    flex: 1;
+    text-align: center;
+    padding: 0.5rem;
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+}
+
+.segmented-control input[type="radio"]:checked + label {
+    background: white;
+    color: var(--secondary);
+    box-shadow: var(--shadow-sm);
+}
+
+.input-with-icon {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.input-with-icon i {
+    position: absolute;
+    left: 1rem;
+    color: var(--text-muted);
+}
+
+.input-with-icon input {
+    width: 100%;
+    padding: 0.75rem 1rem 0.75rem 2.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--text-main);
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.input-with-icon input:focus {
+    border-color: var(--secondary);
+}
+
+/* === Simulation Panel === */
+.live-indicator {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--bg-color);
+    padding: 0.25rem 0.5rem;
+    border-radius: 100px;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+}
+
+.live-indicator.active {
+    color: var(--danger);
+    background: var(--danger-bg);
+}
+
+.live-indicator.active .blinking-dot {
+    background-color: var(--danger);
+    animation: blink 1.5s infinite ease-in-out;
+}
+
+.blinking-dot {
+    width: 8px;
+    height: 8px;
+    background-color: var(--text-muted);
+    border-radius: 50%;
+    animation: none;
+}
+
+@keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+.simulation-canvas {
+    background: #E2E8F0;
+    border-radius: 12px;
+    min-height: 350px;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+/* Intersection Design */
+.intersection {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+.road-horizontal {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 80px;
+    background-color: #475569;
+    transform: translateY(-50%);
+    background-image: linear-gradient(to right, #475569 50%, white 50%);
+    background-size: 30px 4px;
+    background-repeat: repeat-x;
+    background-position: center;
+}
+
+.road-vertical {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    height: 100%;
+    width: 80px;
+    background-color: #475569;
+    transform: translateX(-50%);
+    background-image: linear-gradient(to bottom, #475569 50%, white 50%);
+    background-size: 4px 30px;
+    background-repeat: repeat-y;
+    background-position: center;
+}
+
+/* Traffic Lights */
+.traffic-light {
+    position: absolute;
+    width: 18px;
+    height: 44px;
+    background: #1E293B;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    padding: 2px 0;
+    z-index: 10;
+    transition: box-shadow 0.3s ease;
+}
+
+.traffic-light::before, .traffic-light::after {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #334155;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+    transition: all 0.3s ease;
+}
+
+.active-red::before {
+    background: var(--danger);
+    box-shadow: 0 0 10px var(--danger);
+}
+.active-green::after {
+    background: var(--success);
+    box-shadow: 0 0 10px var(--success);
+}
+
+/* Yellow state */
+.active-yellow::before {
+    background: var(--warning);
+    box-shadow: 0 0 10px var(--warning);
+}
+
+.tl-north { top: calc(50% - 90px); left: calc(50% - 50px); }
+.tl-south { bottom: calc(50% - 90px); right: calc(50% - 50px); }
+.tl-east { right: calc(50% - 90px); top: calc(50% - 50px); transform: rotate(90deg); }
+.tl-west { left: calc(50% - 90px); bottom: calc(50% - 50px); transform: rotate(90deg); }
+
+/* Vehicles */
+.vehicle {
+    position: absolute;
+    color: white;
+    font-size: 1.5rem;
+    z-index: 5;
+    transition: opacity 0.3s ease;
+}
+.car-1 { top: calc(50% + 5px); left: 20%; color: var(--secondary); animation: driveRight 3s linear infinite; }
+.car-2 { top: calc(50% + 5px); left: 10%; color: var(--warning); animation: driveRight 3s linear infinite 0.5s; }
+.car-3 { top: calc(50% - 35px); right: 25%; color: var(--danger); animation: driveLeft 4s linear infinite; }
+.car-4 { bottom: 15%; left: calc(50% + 5px); color: var(--primary); animation: driveUp 5s linear infinite; }
+
+@keyframes driveRight { 0% { left: 0; } 100% { left: 100%; } }
+@keyframes driveLeft { 0% { right: -10%; } 100% { right: 110%; } }
+@keyframes driveUp { 0% { bottom: 0; } 100% { bottom: 100%; } }
+
+/* Task 2.3a: Car paused state */
+.car-paused {
+    animation-play-state: paused !important;
+    opacity: 0.7;
+}
+
+.simulation-footer {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.stat-pill {
+    padding: 0.5rem 1rem;
+    background: var(--bg-color);
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.stat-pill span { color: var(--text-main); font-weight: 600; }
+.stat-pill.highlight span { color: var(--secondary); font-size: 1rem; }
+
+/* === AI Panel === */
+.state-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px dashed var(--border-color);
+}
+.state-row:last-child { border-bottom: none; }
+
+.state-label { font-size: 0.875rem; color: var(--text-muted); }
+.state-value { font-size: 0.9rem; color: var(--text-main); }
+.text-bold { font-weight: 700; }
+
+.badge {
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+.badge-success { background: var(--success-bg); color: #027A48; }
+.badge-warning { background: var(--warning-bg); color: #B54708; }
+
+.ai-decision-box {
+    margin-top: 1.5rem;
+    background: linear-gradient(to right, rgba(0,102,255,0.05), transparent);
+    border-left: 4px solid var(--secondary);
+    padding: 1rem;
+    border-radius: 0 8px 8px 0;
+}
+
+.ai-decision-box h3 {
+    font-size: 0.875rem;
+    color: var(--secondary);
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.decision-content strong {
+    display: block;
+    color: var(--primary);
+    font-size: 1rem;
+}
+
+.decision-content p {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+}
+
+/* === Results Panel === */
+.metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.metric-box {
+    background: var(--bg-color);
+    padding: 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+}
+
+.metric-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+}
+
+.metric-value {
+    font-size: 1.5rem;
+    color: var(--primary);
+    font-weight: 800;
+}
+
+.metric-value small {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-left: 0.2rem;
+}
+
+.trend {
+    margin-top: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.trend-good { color: var(--success); }
+
+/* Charts */
+.chart-section h3 {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.bar-chart {
+    height: 120px;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding-bottom: 0px;
+    position: relative;
+}
+
+.bar-wrapper {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+}
+
+.bar {
+    width: 100%;
+    background-color: #B2CCFF;
+    border-radius: 4px 4px 0 0;
+    transition: height 0.4s ease;
+    position: relative;
+}
+
+.bar:hover { background-color: var(--secondary-hover); }
+.active-bar { background-color: var(--secondary); }
+
+.chart-axis {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--border-color);
+}
+
+.chart-labels {
+    display: flex;
+    justify-content: space-between;
+    padding-top: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+/* === History Panel (Task 3.3c) === */
+.history-panel {
+    animation: fadeInUp 0.5s ease;
+}
+
+.history-header {
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s ease;
+}
+
+.history-header:hover {
+    background: var(--bg-color);
+}
+
+.history-body {
+    padding: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease;
+    max-height: 500px;
+}
+
+.history-body.collapsed {
+    max-height: 0;
+    padding: 0 1.5rem;
+}
+
+.history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.history-table thead {
+    background: var(--bg-color);
+}
+
+.history-table th {
+    padding: 0.75rem 1rem;
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.75rem;
+    border-bottom: 2px solid var(--border-color);
+}
+
+.history-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+
+.history-table tbody tr:hover {
+    background: rgba(0, 102, 255, 0.03);
+}
+
+.empty-row td {
+    text-align: center;
+    color: var(--text-muted);
+    font-style: italic;
+    padding: 2rem 1rem;
+}
+
+.density-badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.density-low {
+    background: var(--success-bg);
+    color: #027A48;
+}
+
+.density-medium {
+    background: var(--warning-bg);
+    color: #B54708;
+}
+
+.density-high {
+    background: var(--danger-bg);
+    color: #B42318;
+}
+
+/* === Animations === */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fade-in {
+    animation: fadeInUp 0.3s ease;
+}
+
+.history-row {
+    animation: fadeInUp 0.3s ease;
+}
+
+/* === Responsive Design === */
+@media (max-width: 1200px) {
+    .dashboard {
+        grid-template-columns: 250px 1fr;
+        grid-template-areas: 
+            "controls simulation"
+            "ai results"
+            "history history";
+    }
+}
+
+@media (max-width: 900px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+        grid-template-areas: 
+            "controls"
+            "simulation"
+            "ai"
+            "results"
+            "history";
+        margin-top: 1rem;
+    }
+    
+    .hero-title { font-size: 2rem; }
+
+    .progress-container {
+        max-width: 300px;
+    }
+}

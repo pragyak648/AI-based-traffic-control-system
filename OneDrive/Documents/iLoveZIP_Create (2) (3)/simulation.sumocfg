@@ -1,0 +1,16 @@
+
+
+<configuration>
+    <input>
+        <net-file value="MANITmap_with_tls.net.xml"/>
+        <route-files value="routes.xml"/>
+    </input>
+    <time>
+        <begin value="0"/>
+        <end value="3600"/>
+    </time>
+    <o>
+        <tripinfo-output value="tripinfo.xml"/>
+        <statistic-output value="stats.xml"/>
+    </o>
+</configuration>

@@ -1,0 +1,10 @@
+flask
+flask-cors
+stable-baselines3
+gymnasium
+numpy
+traci
+sumolib
+matplotlib
+pandas
+torch

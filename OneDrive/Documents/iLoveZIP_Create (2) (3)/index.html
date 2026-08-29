@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | Autonomous Transportation Optimization</title>
+    <meta name="description" content="Real-time AI-powered traffic signal optimization dashboard using Deep Reinforcement Learning (PPO) and SUMO simulation.">
+    <!-- Modern Typeface -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- Hero Section -->
+    <header class="hero">
+        <div class="dark-mode-container" style="position: absolute; top: 20px; right: 20px; z-index: 10;">
+            <button id="dark-mode-toggle" class="btn btn-secondary btn-sm" title="Toggle Dark Mode" style="padding: 8px 12px; border-radius: 50%;">
+                <i id="dark-mode-icon" class="fa-solid fa-moon"></i>
+            </button>
+        </div>
+        <div class="hero-content">
+            <h1 class="hero-title">Autonomous Transportation Optimization</h1>
+            <p class="hero-subtitle">Powered by Deep Reinforcement Learning</p>
+            <button id="runBtn" type="button" class="btn btn-primary hero-btn">
+               <i class="fa-solid fa-play"></i> Run Simulation
+            </button>
+            <!-- Progress Bar (Task 3.2a) -->
+            <div id="progress-container" class="progress-container" style="display: none;">
+                <div class="progress-bar">
+                    <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+                </div>
+                <span id="progress-text" class="progress-text">0%</span>
+            </div>
+        </div>
+        <!-- Decorative bg elements -->
+        <div class="hero-glow"></div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="dashboard">
+
+        <!-- Controls Panel -->
+        <section class="card controls-panel glass-card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-sliders"></i> Input Controls</h2>
+            </div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label>Traffic Density</label>
+                    <div class="segmented-control">
+                        <input type="radio" id="density-low" name="density" value="low">
+                        <label for="density-low">Low</label>
+                        
+                        <input type="radio" id="density-med" name="density" value="medium" checked>
+                        <label for="density-med">Medium</label>
+                        
+                        <input type="radio" id="density-high" name="density" value="high">
+                        <label for="density-high">High</label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Simulation Mode</label>
+                    <div class="mode-toggle-container" style="display: flex; align-items: center; gap: 10px; margin-top: 5px;">
+                        <label class="switch" style="position: relative; display: inline-block; width: 40px; height: 20px;">
+                            <input type="checkbox" id="compare-mode-toggle" style="opacity: 0; width: 0; height: 0;">
+                            <span class="slider round" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px;">
+                                <span class="slider-before" style="position: absolute; content: ''; height: 16px; width: 16px; left: 2px; bottom: 2px; background-color: white; transition: .4s; border-radius: 50%;"></span>
+                            </span>
+                        </label>
+                        <span class="toggle-label" style="font-size: 0.85rem; font-weight: 500;">Comparison Mode (vs Random)</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="vehicle-count">Number of Vehicles</label>
+                    <div class="input-with-icon">
+                        <i class="fa-solid fa-car"></i>
+                        <input type="number" id="vehicle-count" value="150" min="10" max="1000">
+                    </div>
+                </div>
+
+                <button id="resetBtn" class="btn btn-secondary w-100 mt-4">
+                    <i class="fa-solid fa-power-off"></i> Start Over
+                </button>
+            </div>
+        </section>
+
+        <!-- Simulation Panel -->
+        <section class="card simulation-panel glass-card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-road"></i> Traffic Simulation Engine</h2>
+                <div id="live-indicator" class="live-indicator">
+                    <span class="blinking-dot"></span> Live View
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="sim-views-container" class="sim-views-container" style="display: flex; gap: 10px; height: 100%;">
+                    <!-- AI View -->
+                    <div id="sim-view-ppo" class="sim-view" style="flex: 1; display: flex; flex-direction: column;">
+                        <h3 class="sim-view-title" id="sim-title-ppo" style="display: none; text-align: center; margin-bottom: 5px; font-size: 0.9rem; color: var(--primary);">AI Control (PPO)</h3>
+                        <div class="simulation-canvas" style="flex: 1;">
+                            <div class="intersection">
+                                <div class="road-horizontal"></div>
+                                <div class="road-vertical"></div>
+                                
+                                <div id="tl-north" class="traffic-light tl-north"></div>
+                                <div id="tl-south" class="traffic-light tl-south"></div>
+                                <div id="tl-east" class="traffic-light tl-east"></div>
+                                <div id="tl-west" class="traffic-light tl-west"></div>
+
+                                <div id="car-1" class="vehicle car-1"><i class="fa-solid fa-car-side"></i></div>
+                                <div id="car-2" class="vehicle car-2"><i class="fa-solid fa-car-side"></i></div>
+                                <div id="car-3" class="vehicle car-3"><i class="fa-solid fa-car-side fa-flip-horizontal"></i></div>
+                                <div id="car-4" class="vehicle car-4" style="transform: rotate(90deg);"><i class="fa-solid fa-truck"></i></div>
+                                <div id="car-5" class="vehicle car-5" style="display: none;"><i class="fa-solid fa-car-side"></i></div>
+                                <div id="car-6" class="vehicle car-6" style="display: none;"><i class="fa-solid fa-car-side fa-flip-horizontal"></i></div>
+                                <div id="car-7" class="vehicle car-7" style="display: none; transform: rotate(90deg);"><i class="fa-solid fa-truck-pickup"></i></div>
+                                <div id="car-8" class="vehicle car-8" style="display: none; transform: rotate(-90deg);"><i class="fa-solid fa-car-side"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Baseline View -->
+                    <div id="sim-view-base" class="sim-view" style="flex: 1; display: none; flex-direction: column;">
+                        <h3 class="sim-view-title" style="text-align: center; margin-bottom: 5px; font-size: 0.9rem; color: var(--warning);">Baseline (Random)</h3>
+                        <div class="simulation-canvas" style="flex: 1;">
+                            <div class="intersection">
+                                <div class="road-horizontal"></div>
+                                <div class="road-vertical"></div>
+                                
+                                <div id="tl-north-base" class="traffic-light tl-north"></div>
+                                <div id="tl-south-base" class="traffic-light tl-south"></div>
+                                <div id="tl-east-base" class="traffic-light tl-east"></div>
+                                <div id="tl-west-base" class="traffic-light tl-west"></div>
+
+                                <div id="car-base-1" class="vehicle car-1"><i class="fa-solid fa-car-side"></i></div>
+                                <div id="car-base-2" class="vehicle car-2"><i class="fa-solid fa-car-side"></i></div>
+                                <div id="car-base-3" class="vehicle car-3"><i class="fa-solid fa-car-side fa-flip-horizontal"></i></div>
+                                <div id="car-base-4" class="vehicle car-4" style="transform: rotate(90deg);"><i class="fa-solid fa-truck"></i></div>
+                                <div id="car-base-5" class="vehicle car-5" style="display: none;"><i class="fa-solid fa-car-side"></i></div>
+                                <div id="car-base-6" class="vehicle car-6" style="display: none;"><i class="fa-solid fa-car-side fa-flip-horizontal"></i></div>
+                                <div id="car-base-7" class="vehicle car-7" style="display: none; transform: rotate(90deg);"><i class="fa-solid fa-truck-pickup"></i></div>
+                                <div id="car-base-8" class="vehicle car-8" style="display: none; transform: rotate(-90deg);"><i class="fa-solid fa-car-side"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="simulation-footer">
+                    <div class="stat-pill">
+                        <i class="fa-solid fa-location-crosshairs"></i> Active Intersection: <span>Main St. & 5th Ave.</span>
+                    </div>
+                    <div class="stat-pill highlight">
+                        <i class="fa-solid fa-car-burst"></i> Vehicles in Range: <span id="vehicles-in-range">—</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- AI Panel -->
+        <section class="card ai-panel glass-card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-microchip"></i> System State (PPO)</h2>
+            </div>
+            <div class="card-body">
+                <div class="state-metrics">
+                    <div class="state-row">
+                        <span class="state-label">Current Phase:</span>
+                        <div style="display: flex; gap: 5px;">
+                            <span id="phase-label" class="state-value badge badge-success" title="PPO Phase">—</span>
+                            <span id="phase-label-base" class="state-value badge badge-warning" style="display: none;" title="Baseline Phase">—</span>
+                        </div>
+                    </div>
+                    <div class="state-row">
+                        <span class="state-label">Simulation Step:</span>
+                        <span id="phase-timer" class="state-value">—</span>
+                    </div>
+                    <div class="state-row">
+                        <span class="state-label">Queue Length (N/S):</span>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <span id="queue-ns" class="state-value text-bold" title="PPO Queue">—</span>
+                            <span id="queue-ns-base" class="state-value text-bold" style="display: none; color: var(--warning); font-size: 0.85em;" title="Baseline Queue">—</span>
+                        </div>
+                    </div>
+                    <div class="state-row">
+                        <span class="state-label">Queue Length (E/W):</span>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <span id="queue-ew" class="state-value text-bold" title="PPO Queue">—</span>
+                            <span id="queue-ew-base" class="state-value text-bold" style="display: none; color: var(--warning); font-size: 0.85em;" title="Baseline Queue">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ai-decision-box">
+                    <h3><i class="fa-solid fa-bolt"></i> Action Taken</h3>
+                    <div class="decision-content">
+                        <strong id="ai-action">Waiting for simulation...</strong>
+                        <p id="ai-action-base" style="display: none; color: var(--warning); font-size: 0.85em; margin-top: 5px;"></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results Panel -->
+        <section class="card results-panel glass-card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-chart-line"></i> Performance Metrics</h2>
+            </div>
+            <div class="card-body">
+                <div class="metrics-grid">
+                    <div class="metric-box">
+                        <p class="metric-label">Avg. Waiting Time</p>
+                        <div style="display: flex; align-items: baseline; gap: 10px;">
+                            <h3 id="metric-wait" class="metric-value" title="PPO Wait Time">—<small>s</small></h3>
+                            <h3 id="metric-wait-base" class="metric-value" style="display: none; color: var(--warning); font-size: 1.25rem;" title="Baseline Wait Time">—<small>s</small></h3>
+                        </div>
+                        <div id="trend-wait" class="trend trend-good" style="visibility: hidden;">
+                            <i class="fa-solid fa-arrow-turn-down"></i> <span>—</span>
+                        </div>
+                    </div>
+                    <div class="metric-box">
+                        <p class="metric-label">Traffic Flow (Throughput)</p>
+                        <div style="display: flex; align-items: baseline; gap: 10px;">
+                            <h3 id="metric-throughput" class="metric-value" title="PPO Throughput">—<small>veh</small></h3>
+                            <h3 id="metric-throughput-base" class="metric-value" style="display: none; color: var(--warning); font-size: 1.25rem;" title="Baseline Throughput">—<small>veh</small></h3>
+                        </div>
+                        <div id="trend-throughput" class="trend trend-good" style="visibility: hidden;">
+                            <i class="fa-solid fa-arrow-turn-up"></i> <span>—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-section">
+                    <h3>Waiting Time Trend</h3>
+                    <div id="bar-chart" class="bar-chart">
+                        <div class="bar-wrapper"><div class="bar" style="height: 5%;" title="T-5"></div></div>
+                        <div class="bar-wrapper"><div class="bar" style="height: 5%;" title="T-4"></div></div>
+                        <div class="bar-wrapper"><div class="bar" style="height: 5%;" title="T-3"></div></div>
+                        <div class="bar-wrapper"><div class="bar" style="height: 5%;" title="T-2"></div></div>
+                        <div class="bar-wrapper"><div class="bar" style="height: 5%;" title="T-1"></div></div>
+                        <div class="bar-wrapper"><div class="bar active-bar" style="height: 5%;" title="Current"></div></div>
+                        <!-- Axis Line -->
+                        <div class="chart-axis"></div>
+                    </div>
+                    <div class="chart-labels">
+                        <span>Past</span>
+                        <span>Now</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Run History Section (Task 3.3a) -->
+        <section class="card history-panel glass-card">
+            <div class="card-header history-header" id="history-toggle">
+                <h2><i class="fa-solid fa-clock-rotate-left"></i> Run History</h2>
+                <div class="history-actions" style="display: flex; gap: 10px; align-items: center;">
+                    <button id="export-csv-btn" class="btn btn-secondary btn-sm" title="Export to CSV" style="padding: 4px 10px; font-size: 0.85rem;">
+                        <i class="fa-solid fa-file-csv"></i> Export CSV
+                    </button>
+                    <button class="btn-icon" title="Toggle history">
+                        <i id="history-chevron" class="fa-solid fa-chevron-down"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="history-body" class="card-body history-body">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Timestamp</th>
+                            <th>Density</th>
+                            <th>Avg Wait (s)</th>
+                            <th>Throughput</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-rows">
+                        <tr class="empty-row">
+                            <td colspan="5">No runs yet. Click "Run Simulation" to start.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+   <script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    console.log("✅ JS LOADED");
+
+    const runBtn = document.getElementById("runBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    // ── State ─────────────────────────────────────────
+    let eventSource = null;
+    let waitHistory = [];
+    let runCount = 0;
+    let isRunning = false;
+    let runHistoryData = [];
+
+    // ── DOM References ────────────────────────────────
+    const progressContainer = document.getElementById("progress-container");
+    const progressFill = document.getElementById("progress-fill");
+    const progressText = document.getElementById("progress-text");
+    const phaseLabel = document.getElementById("phase-label");
+    const phaseTimer = document.getElementById("phase-timer");
+    const queueNS = document.getElementById("queue-ns");
+    const queueEW = document.getElementById("queue-ew");
+    const aiAction = document.getElementById("ai-action");
+    const metricWait = document.getElementById("metric-wait");
+    const metricThroughput = document.getElementById("metric-throughput");
+    const vehiclesInRange = document.getElementById("vehicles-in-range");
+    const liveIndicator = document.getElementById("live-indicator");
+    const barChart = document.getElementById("bar-chart");
+    const compareToggle = document.getElementById("compare-mode-toggle");
+    
+    // Comparison mode elements
+    const phaseLabelBase = document.getElementById("phase-label-base");
+    const queueNsBase = document.getElementById("queue-ns-base");
+    const queueEwBase = document.getElementById("queue-ew-base");
+    const aiActionBase = document.getElementById("ai-action-base");
+    const metricWaitBase = document.getElementById("metric-wait-base");
+    const metricThroughputBase = document.getElementById("metric-throughput-base");
+    const simViewPpo = document.getElementById("sim-view-ppo");
+    const simViewBase = document.getElementById("sim-view-base");
+    const simTitlePpo = document.getElementById("sim-title-ppo");
+
+    // Dark mode
+    const darkModeToggle = document.getElementById("dark-mode-toggle");
+    const darkModeIcon = document.getElementById("dark-mode-icon");
+
+    // CSV
+    const exportCsvBtn = document.getElementById("export-csv-btn");
+
+    // ── Dark Mode Toggle ──────────────────────────────
+    function applyDarkMode(isDark) {
+        if (isDark) {
+            document.body.classList.add("dark-mode");
+            darkModeIcon.className = "fa-solid fa-sun";
+        } else {
+            document.body.classList.remove("dark-mode");
+            darkModeIcon.className = "fa-solid fa-moon";
+        }
+        localStorage.setItem("darkMode", isDark ? "true" : "false");
+    }
+
+    if (localStorage.getItem("darkMode") === "true") {
+        applyDarkMode(true);
+    }
+    darkModeToggle.addEventListener("click", () => {
+        const isDark = document.body.classList.contains("dark-mode");
+        applyDarkMode(!isDark);
+    });
+
+    // ── CSV Export ────────────────────────────────────
+    exportCsvBtn.addEventListener("click", () => {
+        if (runHistoryData.length === 0) {
+            alert("No run history to export.");
+            return;
+        }
+        let csv = "Run,Timestamp,Mode,Density,PPO_AvgWait,PPO_Throughput,Base_AvgWait,Base_Throughput\n";
+        runHistoryData.forEach(row => {
+            csv += `${row.run},${row.time},${row.mode},${row.density},${row.ppoWait},${row.ppoThr},${row.baseWait},${row.baseThr}\n`;
+        });
+        const blob = new Blob([csv], { type: "text/csv" });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.setAttribute("hidden", "");
+        a.setAttribute("href", url);
+        a.setAttribute("download", "traffic_simulation_history.csv");
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    });
+
+    // ── Helper: get selected density ──────────────────
+    function getSelectedDensity() {
+        const checked = document.querySelector('input[name="density"]:checked');
+        return checked ? checked.value : "medium";
+    }
+
+    // ── Helper: get vehicle count ─────────────────────
+    function getVehicleCount() {
+        const input = document.getElementById("vehicle-count");
+        return input ? parseInt(input.value) || 150 : 150;
+    }
+
+    // ── Traffic Light Update (Task 2.2b, 2.2c) ───────
+    function updateTrafficLights(tl_phases, suffix = "") {
+        const tlNorth = document.getElementById("tl-north" + suffix);
+        const tlSouth = document.getElementById("tl-south" + suffix);
+        const tlEast = document.getElementById("tl-east" + suffix);
+        const tlWest = document.getElementById("tl-west" + suffix);
+
+        if (!tl_phases || Object.keys(tl_phases).length === 0) return;
+
+        const phases = Object.values(tl_phases);
+        const nsPhase = phases[0] !== undefined ? phases[0] : 0;
+        const ewPhase = phases.length > 1 ? phases[1] : (nsPhase >= 2 ? 0 : 2);
+
+        if (nsPhase % 4 < 2) {
+            tlNorth.className = "traffic-light tl-north active-green";
+            tlSouth.className = "traffic-light tl-south active-green";
+            tlEast.className = "traffic-light tl-east active-red";
+            tlWest.className = "traffic-light tl-west active-red";
+        } else {
+            tlNorth.className = "traffic-light tl-north active-red";
+            tlSouth.className = "traffic-light tl-south active-red";
+            tlEast.className = "traffic-light tl-east active-green";
+            tlWest.className = "traffic-light tl-west active-green";
+        }
+    }
+
+    // ── Car Animation Control (Task 2.3b, 4.1) ─────────────
+    function setupCarsVisibility(density, isComparison) {
+        const suffixes = isComparison ? ["", "-base"] : [""];
+        suffixes.forEach(suffix => {
+            for (let i = 1; i <= 8; i++) {
+                const el = document.getElementById((suffix ? `car-base-${i}` : `car-${i}`));
+                if (el) {
+                    if (density === "low" && i !== 1 && i !== 3) el.style.display = "none";
+                    else if (density === "medium" && i > 4) el.style.display = "none";
+                    else el.style.display = "flex";
+                }
+            }
+        });
+    }
+
+    function updateCarStates(tl_phases, suffix = "") {
+        if (!tl_phases || Object.keys(tl_phases).length === 0) return;
+        const phases = Object.values(tl_phases);
+        const nsPhase = phases[0] !== undefined ? phases[0] : 0;
+        const horizontalPaused = nsPhase % 4 < 2; 
+
+        for (let i = 1; i <= 8; i++) {
+            const car = document.getElementById(suffix ? `car-base-${i}` : `car-${i}`);
+            if (!car) continue;
+            const isHorizontal = (i === 1 || i === 2 || i === 3 || i === 5 || i === 6);
+            if (isHorizontal && horizontalPaused) car.classList.add("car-paused");
+            else if (isHorizontal && !horizontalPaused) car.classList.remove("car-paused");
+            else if (!isHorizontal && !horizontalPaused) car.classList.add("car-paused");
+            else if (!isHorizontal && horizontalPaused) car.classList.remove("car-paused");
+        }
+    }
+
+    // ── Bar Chart Update ──────────────────────────────
+    function updateBarChart(avgWait) {
+        waitHistory.push(avgWait);
+        if (waitHistory.length > 6) waitHistory.shift();
+
+        const bars = barChart.querySelectorAll(".bar.active-bar-ppo");
+        const maxVal = Math.max(...waitHistory, 1);
+
+        const wrappers = barChart.querySelectorAll(".bar-wrapper");
+        for (let i = 0; i < wrappers.length; i++) {
+            const idx = waitHistory.length - wrappers.length + i;
+            const ppoBar = wrappers[i].querySelector(".bar");
+            if (idx >= 0 && idx < waitHistory.length) {
+                const pct = Math.max((waitHistory[idx] / maxVal) * 100, 5);
+                ppoBar.style.height = pct + "%";
+                ppoBar.title = waitHistory[idx].toFixed(1) + "s";
+                ppoBar.classList.add("active-bar-ppo");
+            } else {
+                ppoBar.style.height = "5%";
+                ppoBar.title = "—";
+                ppoBar.classList.remove("active-bar-ppo");
+            }
+        }
+    }
+
+    // ── Process SSE Event ────────────────────────────
+    function processEvent(data) {
+        if (data.error) {
+            alert("Simulation Error: " + data.error);
+            stopSimulation();
+            return;
+        }
+
+        if (data.progress !== undefined) {
+            progressFill.style.width = data.progress + "%";
+            progressText.textContent = data.progress + "%";
+        }
+
+        if (data.comparison) {
+            // PPO Updates
+            if (data.ppo.tl_phases) {
+                updateTrafficLights(data.ppo.tl_phases, "");
+                updateCarStates(data.ppo.tl_phases, "");
+            }
+            if (data.ppo.phase_label) {
+                phaseLabel.textContent = data.ppo.phase_label;
+                phaseLabel.className = "state-value badge " + (data.ppo.phase_label.includes("Green") ? "badge-success" : "badge-primary");
+            }
+            if (data.ppo.queue_ns !== undefined) queueNS.textContent = data.ppo.queue_ns;
+            if (data.ppo.queue_ew !== undefined) queueEW.textContent = data.ppo.queue_ew;
+            if (data.ppo.action) aiAction.textContent = data.ppo.action;
+            if (data.ppo.avg_wait !== undefined) {
+                metricWait.innerHTML = data.ppo.avg_wait.toFixed(1) + '<small>s</small>';
+                updateBarChart(data.ppo.avg_wait);
+            }
+            if (data.ppo.throughput !== undefined) metricThroughput.innerHTML = data.ppo.throughput + '<small> veh</small>';
+            if (data.ppo.vehicle_count !== undefined) vehiclesInRange.textContent = data.ppo.vehicle_count;
+
+            // Baseline Updates
+            if (data.baseline.tl_phases) {
+                updateTrafficLights(data.baseline.tl_phases, "-base");
+                updateCarStates(data.baseline.tl_phases, "-base");
+            }
+            if (data.baseline.phase_label) {
+                phaseLabelBase.textContent = data.baseline.phase_label;
+            }
+            if (data.baseline.queue_ns !== undefined) queueNsBase.textContent = data.baseline.queue_ns;
+            if (data.baseline.queue_ew !== undefined) queueEwBase.textContent = data.baseline.queue_ew;
+            if (data.baseline.action) {
+                aiActionBase.textContent = "Baseline: " + data.baseline.action;
+            }
+            if (data.baseline.avg_wait !== undefined) {
+                metricWaitBase.innerHTML = data.baseline.avg_wait.toFixed(1) + '<small>s</small>';
+            }
+            if (data.baseline.throughput !== undefined) {
+                metricThroughputBase.innerHTML = data.baseline.throughput + '<small> veh</small>';
+            }
+
+        } else {
+            // Single Updates
+            if (data.tl_phases) {
+                updateTrafficLights(data.tl_phases, "");
+                updateCarStates(data.tl_phases, "");
+            }
+            if (data.phase_label) {
+                phaseLabel.textContent = data.phase_label;
+                phaseLabel.className = "state-value badge " + (data.phase_label.includes("Green") ? "badge-success" : "badge-primary");
+            }
+            if (data.queue_ns !== undefined) queueNS.textContent = data.queue_ns;
+            if (data.queue_ew !== undefined) queueEW.textContent = data.queue_ew;
+            if (data.action) aiAction.textContent = data.action;
+            if (data.avg_wait !== undefined) {
+                metricWait.innerHTML = data.avg_wait.toFixed(1) + '<small>s</small>';
+                updateBarChart(data.avg_wait);
+            }
+            if (data.throughput !== undefined) metricThroughput.innerHTML = data.throughput + '<small> veh</small>';
+            if (data.vehicle_count !== undefined) vehiclesInRange.textContent = data.vehicle_count;
+        }
+
+        if (data.step !== undefined) phaseTimer.textContent = "Step " + data.step;
+
+        if (data.done && data.final) {
+            runCount++;
+            addHistoryRow(data);
+            stopSimulation();
+        }
+    }
+
+    // ── Start Simulation via SSE ──────────────────────
+    function startSimulation() {
+        if (isRunning) return;
+        isRunning = true;
+
+        const density = getSelectedDensity();
+        const vehicles = getVehicleCount();
+        const mode = compareToggle.checked ? "comparison" : "single";
+
+        // Layout UI
+        setupCarsVisibility(density, mode === "comparison");
+        if (mode === "comparison") {
+            simViewBase.style.display = "flex";
+            simTitlePpo.style.display = "block";
+            phaseLabelBase.style.display = "inline-block";
+            queueNsBase.style.display = "inline-block";
+            queueEwBase.style.display = "inline-block";
+            aiActionBase.style.display = "block";
+            metricWaitBase.style.display = "block";
+            metricThroughputBase.style.display = "block";
+        } else {
+            simViewBase.style.display = "none";
+            simTitlePpo.style.display = "none";
+            phaseLabelBase.style.display = "none";
+            queueNsBase.style.display = "none";
+            queueEwBase.style.display = "none";
+            aiActionBase.style.display = "none";
+            metricWaitBase.style.display = "none";
+            metricThroughputBase.style.display = "none";
+        }
+
+        runBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Simulating...';
+        runBtn.disabled = true;
+        compareToggle.disabled = true;
+        progressContainer.style.display = "flex";
+        progressFill.style.width = "0%";
+        progressText.textContent = "0%";
+        liveIndicator.classList.add("active");
+
+        waitHistory = [];
+
+        const url = `/stream_simulation?density=${density}&vehicles=${vehicles}&mode=${mode}`;
+        eventSource = new EventSource(url);
+
+        eventSource.onmessage = function (event) {
+            try {
+                processEvent(JSON.parse(event.data));
+            } catch (e) {
+                console.error("SSE parse error:", e);
+            }
+        };
+
+        eventSource.onerror = function (e) {
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+            stopSimulation();
+        };
+    }
+
+    // ── Stop Simulation ───────────────────────────────
+    function stopSimulation() {
+        isRunning = false;
+        if (eventSource) {
+            eventSource.close();
+            eventSource = null;
+        }
+
+        runBtn.innerHTML = '<i class="fa-solid fa-play"></i> Run Simulation';
+        runBtn.disabled = false;
+        compareToggle.disabled = false;
+        progressFill.style.width = "100%";
+        progressText.textContent = "Done!";
+        liveIndicator.classList.remove("active");
+
+        setTimeout(() => {
+            progressContainer.style.display = "none";
+        }, 3000);
+    }
+
+    // ── Run History ───────────────────────────────────
+    function addHistoryRow(data) {
+        const tbody = document.getElementById("history-rows");
+        const emptyRow = tbody.querySelector(".empty-row");
+        if (emptyRow) emptyRow.remove();
+
+        const now = new Date();
+        const timestamp = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const density = getSelectedDensity();
+        const isComp = data.comparison;
+
+        // Collect for CSV
+        runHistoryData.push({
+            run: runCount,
+            time: timestamp,
+            mode: isComp ? "Comparison" : "Single",
+            density: density,
+            ppoWait: isComp ? (data.ppo.avg_wait || 0).toFixed(1) : (data.avg_wait || 0).toFixed(1),
+            ppoThr: isComp ? (data.ppo.throughput || 0) : (data.throughput || 0),
+            baseWait: isComp ? (data.baseline.avg_wait || 0).toFixed(1) : "N/A",
+            baseThr: isComp ? (data.baseline.throughput || 0) : "N/A"
+        });
+
+        const row = document.createElement("tr");
+        row.className = "history-row fade-in";
+        
+        if (isComp) {
+            row.innerHTML = `
+                <td>${runCount}</td>
+                <td>${timestamp} <span class="badge badge-warning" style="font-size:0.7em;">vs Random</span></td>
+                <td><span class="density-badge density-${density}">${density.charAt(0).toUpperCase() + density.slice(1)}</span></td>
+                <td>${data.ppo.avg_wait !== undefined ? data.ppo.avg_wait.toFixed(1) : '—'} <small class="text-muted">/ ${data.baseline.avg_wait !== undefined ? data.baseline.avg_wait.toFixed(1) : '—'}</small></td>
+                <td>${data.ppo.throughput !== undefined ? data.ppo.throughput : '—'} <small class="text-muted">/ ${data.baseline.throughput !== undefined ? data.baseline.throughput : '—'}</small></td>
+            `;
+        } else {
+            row.innerHTML = `
+                <td>${runCount}</td>
+                <td>${timestamp}</td>
+                <td><span class="density-badge density-${density}">${density.charAt(0).toUpperCase() + density.slice(1)}</span></td>
+                <td>${data.avg_wait !== undefined ? data.avg_wait.toFixed(1) : '—'}</td>
+                <td>${data.throughput !== undefined ? data.throughput : '—'}</td>
+            `;
+        }
+
+        if (tbody.firstChild) {
+            tbody.insertBefore(row, tbody.firstChild);
+        } else {
+            tbody.appendChild(row);
+        }
+    }
+
+    // ── UI Listeners ──────────────────────────────────
+    const historyToggle = document.getElementById("history-toggle");
+    const historyBody = document.getElementById("history-body");
+    const historyChevron = document.getElementById("history-chevron");
+
+    if (historyToggle && historyChevron) {
+        // Only toggle if the target wasn't the export button
+        historyToggle.addEventListener("click", function (e) {
+            if (e.target.closest('#export-csv-btn')) return;
+            historyBody.classList.toggle("collapsed");
+            historyChevron.classList.toggle("fa-chevron-down");
+            historyChevron.classList.toggle("fa-chevron-up");
+        });
+    }
+
+    if (runBtn) {
+        runBtn.addEventListener("click", function (e) {
+            e.preventDefault();
+            startSimulation();
+        });
+    }
+
+    if (resetBtn) {
+        resetBtn.addEventListener("click", function () {
+            if (isRunning) stopSimulation();
+
+            metricWait.innerHTML = '—<small>s</small>';
+            metricThroughput.innerHTML = '—<small> veh</small>';
+            metricWaitBase.innerHTML = '—<small>s</small>';
+            metricThroughputBase.innerHTML = '—<small> veh</small>';
+            
+            const bars = barChart.querySelectorAll(".bar");
+            bars.forEach(bar => {
+                bar.style.height = "5%";
+                bar.classList.remove("active-bar-ppo");
+            });
+            waitHistory = [];
+
+            ["", "-base"].forEach(suffix => {
+                const el = document.getElementById("tl-north" + suffix);
+                if (el) {
+                    document.getElementById("tl-north" + suffix).className = "traffic-light tl-north";
+                    document.getElementById("tl-south" + suffix).className = "traffic-light tl-south";
+                    document.getElementById("tl-east" + suffix).className = "traffic-light tl-east";
+                    document.getElementById("tl-west" + suffix).className = "traffic-light tl-west";
+                }
+                for(let i=1; i<=8; i++) {
+                    const car = document.getElementById(suffix ? `car-base-${i}` : `car-${i}`);
+                    if (car) car.classList.remove("car-paused");
+                }
+            });
+
+            phaseLabel.textContent = "—";
+            phaseLabel.className = "state-value badge badge-success";
+            phaseLabelBase.textContent = "—";
+            phaseTimer.textContent = "—";
+            queueNS.textContent = "—";
+            queueEW.textContent = "—";
+            queueNsBase.textContent = "—";
+            queueEwBase.textContent = "—";
+            aiAction.textContent = "Waiting for simulation...";
+            aiActionBase.textContent = "";
+            vehiclesInRange.textContent = "—";
+
+            document.getElementById("density-med").checked = true;
+            document.getElementById("vehicle-count").value = "150";
+            compareToggle.checked = false;
+
+            progressContainer.style.display = "none";
+            progressFill.style.width = "0%";
+            progressText.textContent = "0%";
+        });
+    }
+
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+
+RESULTS SUMMARY
+
+Waiting Time:
+Baseline : 4.37s
+PPO      : 0.66s
+Improvement : 84.8%
+
+Throughput:
+Baseline : 20
+PPO      : 13
+Improvement : -34.7%
