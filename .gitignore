@@ -1,0 +1,5 @@
+﻿__pycache__/
+*.pyc
+tensorboard_logs/
+checkpoints/
+logs/
