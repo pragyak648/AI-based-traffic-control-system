@@ -14,12 +14,36 @@ from sumo_gym_env import SumoGymEnv, CONFIG, RL_CONTROLLED_TLS
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "models", "ppo_sumo_v5_final.zip")
 
-# ── Density → SUMO scale mapping ──────────────────────
+# ── Density & Vehicle Count → SUMO scale mapping ────────
 DENSITY_SCALE = {
     "low":    0.5,
     "medium": 1.0,
     "high":   1.5,
 }
+
+DENSITY_MULTIPLIER = {
+    "low":    0.6,
+    "medium": 1.0,
+    "high":   2.2,
+}
+
+def compute_scale(density="medium", vehicle_count=150):
+    """
+    Compute SUMO --scale factor based on requested density and vehicle count.
+    Baseline routes.xml contains 100 vehicle trips.
+    """
+    mult = DENSITY_MULTIPLIER.get(str(density).lower(), 1.0)
+    try:
+        vc = float(vehicle_count)
+    except (ValueError, TypeError):
+        vc = 150.0
+
+    # Base scale from vehicle count (100 baseline trips)
+    base_factor = vc / 100.0
+    scale = base_factor * mult
+
+    # Clamp scale between 0.3 (very light) and 6.0 (very dense)
+    return round(float(np.clip(scale, 0.3, 6.0)), 2)
 
 # ── Phase label mapping ───────────────────────────────
 PHASE_LABELS = {
@@ -47,7 +71,10 @@ def graceful_shutdown(signum, frame):
     sys.exit(0)
 
 signal.signal(signal.SIGINT, graceful_shutdown)
-signal.signal(signal.SIGTERM, graceful_shutdown)
+try:
+    signal.signal(signal.SIGTERM, graceful_shutdown)
+except (OSError, ValueError):
+    pass  # SIGTERM not fully supported on Windows in all contexts
 
 
 # ── Model loader ───────────────────────────────────────
@@ -146,9 +173,9 @@ def run_simulation():
     data = request.json or {}
     density = data.get("density", "medium")
     vehicle_count = data.get("vehicles", 150)
-    scale = DENSITY_SCALE.get(density, 1.0)
+    scale = compute_scale(density, vehicle_count)
 
-    print(f"   Density: {density} (scale={scale}), Vehicles: {vehicle_count}")
+    print(f"   Density: {density}, Vehicles: {vehicle_count} -> SUMO scale: {scale}")
 
     # Build per-run config with the requested scale
     run_config = dict(CONFIG)
@@ -161,7 +188,7 @@ def run_simulation():
         obs, _ = env.reset()
 
         done = False
-        waits = []
+        veh_waits = {}
         throughput = 0
 
         while not done:
@@ -171,29 +198,25 @@ def run_simulation():
             done = term or trunc
 
             try:
-                vehicles = traci.vehicle.getIDList()
-                if vehicles:
-                    valid_waits = []
-                    for v in vehicles:
-                        try:
-                            if traci.vehicle.exists(v):
-                                valid_waits.append(traci.vehicle.getWaitingTime(v))
-                        except:
-                            continue
-
-                    if valid_waits:
-                        waits.append(np.mean(valid_waits))
+                vehicles = env.conn.vehicle.getIDList()
+                for v in vehicles:
+                    try:
+                        w = env.conn.vehicle.getAccumulatedWaitingTime(v)
+                        if v not in veh_waits or w > veh_waits[v]:
+                            veh_waits[v] = w
+                    except:
+                        continue
             except:
                 pass
 
             # Safe throughput update
             try:
-                throughput += traci.simulation.getArrivedNumber()
+                throughput += env.conn.simulation.getArrivedNumber()
             except:
                 pass
 
         result = {
-            "avg_wait": float(np.mean(waits)) if waits else 0,
+            "avg_wait": round(float(np.mean(list(veh_waits.values()))), 1) if veh_waits else 0.0,
             "throughput": int(throughput)
         }
 
@@ -223,9 +246,9 @@ def stream_simulation():
     density = request.args.get("density", "medium")
     vehicle_count = int(request.args.get("vehicles", 150))
     mode = request.args.get("mode", "single")
-    scale = DENSITY_SCALE.get(density, 1.0)
+    scale = compute_scale(density, vehicle_count)
 
-    print(f"[SSE] Streaming simulation: density={density} (scale={scale}), vehicles={vehicle_count}, mode={mode}")
+    print(f"[SSE] Streaming simulation: density={density}, vehicles={vehicle_count} -> SUMO scale: {scale}, mode={mode}")
 
     run_config = dict(CONFIG)
     run_config["scale"] = scale
@@ -248,6 +271,8 @@ def stream_simulation():
                 base_throughput = 0
                 step_num = 0
                 emit_interval = 2
+                veh_waits_ppo = {}
+                veh_waits_base = {}
 
                 while not done:
                     # 1. Step PPO
@@ -271,6 +296,23 @@ def stream_simulation():
                     except:
                         pass
 
+                    # Track accumulated waiting times across all vehicles
+                    try:
+                        for v in env_ppo.conn.vehicle.getIDList():
+                            w = env_ppo.conn.vehicle.getAccumulatedWaitingTime(v)
+                            if v not in veh_waits_ppo or w > veh_waits_ppo[v]:
+                                veh_waits_ppo[v] = w
+                    except:
+                        pass
+
+                    try:
+                        for v in env_base.conn.vehicle.getIDList():
+                            w = env_base.conn.vehicle.getAccumulatedWaitingTime(v)
+                            if v not in veh_waits_base or w > veh_waits_base[v]:
+                                veh_waits_base[v] = w
+                    except:
+                        pass
+
                     if (step_num // delta) % emit_interval != 0 and not done:
                         continue
 
@@ -278,16 +320,7 @@ def stream_simulation():
                     try:
                         veh_ppo = env_ppo.conn.vehicle.getIDList()
                         cnt_ppo = len(veh_ppo)
-                        wait_ppo = 0.0
-                        if veh_ppo:
-                            waits = []
-                            for v in veh_ppo:
-                                try:
-                                    if env_ppo.conn.vehicle.exists(v):
-                                        waits.append(env_ppo.conn.vehicle.getWaitingTime(v))
-                                except:
-                                    continue
-                            wait_ppo = float(np.mean(waits)) if waits else 0.0
+                        wait_ppo = float(np.mean(list(veh_waits_ppo.values()))) if veh_waits_ppo else 0.0
 
                         tl_ppo = {}
                         for tl in env_ppo.tl_ids:
@@ -307,16 +340,7 @@ def stream_simulation():
                     try:
                         veh_base = env_base.conn.vehicle.getIDList()
                         cnt_base = len(veh_base)
-                        wait_base = 0.0
-                        if veh_base:
-                            waits = []
-                            for v in veh_base:
-                                try:
-                                    if env_base.conn.vehicle.exists(v):
-                                        waits.append(env_base.conn.vehicle.getWaitingTime(v))
-                                except:
-                                    continue
-                            wait_base = float(np.mean(waits)) if waits else 0.0
+                        wait_base = float(np.mean(list(veh_waits_base.values()))) if veh_waits_base else 0.0
 
                         tl_base = {}
                         for tl in env_base.tl_ids:
@@ -340,7 +364,7 @@ def stream_simulation():
                         "comparison": True,
                         "ppo": {
                             "tl_phases": tl_ppo,
-                            "avg_wait": round(wait_ppo, 2),
+                            "avg_wait": round(wait_ppo, 1),
                             "throughput": int(ppo_throughput),
                             "queue_ns": q_ns_ppo,
                             "queue_ew": q_ew_ppo,
@@ -350,7 +374,7 @@ def stream_simulation():
                         },
                         "baseline": {
                             "tl_phases": tl_base,
-                            "avg_wait": round(wait_base, 2),
+                            "avg_wait": round(wait_base, 1),
                             "throughput": int(base_throughput),
                             "queue_ns": q_ns_base,
                             "queue_ew": q_ew_base,
@@ -361,6 +385,7 @@ def stream_simulation():
                         "done": done,
                     }
                     yield f"data: {json.dumps(event_data)}\n\n"
+                    time.sleep(0.12)
 
                 # Final comparison summary event
                 final_data = {
@@ -368,11 +393,11 @@ def stream_simulation():
                     "progress": 100,
                     "comparison": True,
                     "ppo": {
-                        "avg_wait": round(wait_ppo, 2),
+                        "avg_wait": round(float(np.mean(list(veh_waits_ppo.values()))), 1) if veh_waits_ppo else round(wait_ppo, 1),
                         "throughput": int(ppo_throughput),
                     },
                     "baseline": {
-                        "avg_wait": round(wait_base, 2),
+                        "avg_wait": round(float(np.mean(list(veh_waits_base.values()))), 1) if veh_waits_base else round(wait_base, 1),
                         "throughput": int(base_throughput),
                     },
                     "done": True,
@@ -392,6 +417,7 @@ def stream_simulation():
                 step_num = 0
                 avg_wait = 0.0
                 emit_interval = 2
+                veh_waits_ppo = {}
 
                 while not done:
                     action, _ = model.predict(obs, deterministic=True)
@@ -404,6 +430,15 @@ def stream_simulation():
                     except:
                         pass
 
+                    # Track accumulated waiting times across all vehicles
+                    try:
+                        for v in env_ppo.conn.vehicle.getIDList():
+                            w = env_ppo.conn.vehicle.getAccumulatedWaitingTime(v)
+                            if v not in veh_waits_ppo or w > veh_waits_ppo[v]:
+                                veh_waits_ppo[v] = w
+                    except:
+                        pass
+
                     if (step_num // delta) % emit_interval != 0 and not done:
                         continue
 
@@ -411,16 +446,7 @@ def stream_simulation():
                         vehicles = env_ppo.conn.vehicle.getIDList()
                         vehicle_count_live = len(vehicles)
 
-                        avg_wait = 0.0
-                        if vehicles:
-                            waits = []
-                            for v in vehicles:
-                                try:
-                                    if env_ppo.conn.vehicle.exists(v):
-                                        waits.append(env_ppo.conn.vehicle.getWaitingTime(v))
-                                except:
-                                    continue
-                            avg_wait = float(np.mean(waits)) if waits else 0.0
+                        avg_wait = float(np.mean(list(veh_waits_ppo.values()))) if veh_waits_ppo else 0.0
 
                         tl_phases = {}
                         for tl in env_ppo.tl_ids:
@@ -444,7 +470,7 @@ def stream_simulation():
                             "progress": progress,
                             "comparison": False,
                             "tl_phases": tl_phases,
-                            "avg_wait": round(avg_wait, 2),
+                            "avg_wait": round(avg_wait, 1),
                             "throughput": int(total_throughput),
                             "queue_ns": queue_ns,
                             "queue_ew": queue_ew,
@@ -454,17 +480,19 @@ def stream_simulation():
                             "done": done,
                         }
                         yield f"data: {json.dumps(event_data)}\n\n"
+                        time.sleep(0.12)
 
                     except Exception as e:
                         print(f"[SSE] Error gathering data: {e}")
                         continue
 
                 # Final single summary event
+                final_avg_wait = round(float(np.mean(list(veh_waits_ppo.values()))), 1) if veh_waits_ppo else round(avg_wait, 1)
                 final_data = {
                     "step": step_num,
                     "progress": 100,
                     "comparison": False,
-                    "avg_wait": round(avg_wait, 2),
+                    "avg_wait": final_avg_wait,
                     "throughput": int(total_throughput),
                     "done": True,
                     "final": True,

@@ -8,6 +8,7 @@
     <!-- Modern Typeface -->
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚦</text></svg>" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -63,10 +64,10 @@
                 <div class="form-group">
                     <label>Simulation Mode</label>
                     <div class="mode-toggle-container" style="display: flex; align-items: center; gap: 10px; margin-top: 5px;">
-                        <label class="switch" style="position: relative; display: inline-block; width: 40px; height: 20px;">
-                            <input type="checkbox" id="compare-mode-toggle" style="opacity: 0; width: 0; height: 0;">
-                            <span class="slider round" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px;">
-                                <span class="slider-before" style="position: absolute; content: ''; height: 16px; width: 16px; left: 2px; bottom: 2px; background-color: white; transition: .4s; border-radius: 50%;"></span>
+                        <label class="switch">
+                            <input type="checkbox" id="compare-mode-toggle">
+                            <span class="slider round">
+                                <span class="slider-before"></span>
                             </span>
                         </label>
                         <span class="toggle-label" style="font-size: 0.85rem; font-weight: 500;">Comparison Mode (vs Random)</span>
@@ -300,6 +301,8 @@ document.addEventListener("DOMContentLoaded", function () {
     let runCount = 0;
     let isRunning = false;
     let runHistoryData = [];
+    let prevWait = null;
+    let prevThroughput = null;
 
     // ── DOM References ────────────────────────────────
     const progressContainer = document.getElementById("progress-container");
@@ -315,6 +318,8 @@ document.addEventListener("DOMContentLoaded", function () {
     const vehiclesInRange = document.getElementById("vehicles-in-range");
     const liveIndicator = document.getElementById("live-indicator");
     const barChart = document.getElementById("bar-chart");
+    const trendWait = document.getElementById("trend-wait");
+    const trendThroughput = document.getElementById("trend-throughput");
     const compareToggle = document.getElementById("compare-mode-toggle");
     
     // Comparison mode elements
@@ -388,7 +393,10 @@ document.addEventListener("DOMContentLoaded", function () {
         return input ? parseInt(input.value) || 150 : 150;
     }
 
-    // ── Traffic Light Update (Task 2.2b, 2.2c) ───────
+    // ── Traffic Light State & Minimum Hold Time ────────
+    let lastPhaseTime = { "": 0, "-base": 0 };
+    let currentActiveNsPhase = { "": 0, "-base": 0 };
+
     function updateTrafficLights(tl_phases, suffix = "") {
         const tlNorth = document.getElementById("tl-north" + suffix);
         const tlSouth = document.getElementById("tl-south" + suffix);
@@ -398,8 +406,27 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!tl_phases || Object.keys(tl_phases).length === 0) return;
 
         const phases = Object.values(tl_phases);
-        const nsPhase = phases[0] !== undefined ? phases[0] : 0;
-        const ewPhase = phases.length > 1 ? phases[1] : (nsPhase >= 2 ? 0 : 2);
+        let nsPhase = phases[0] !== undefined ? phases[0] : 0;
+
+        // Minimum hold time: 10 seconds
+        const now = Date.now();
+        if (!lastPhaseTime[suffix]) {
+            lastPhaseTime[suffix] = now;
+            currentActiveNsPhase[suffix] = nsPhase;
+        } else {
+            const isDifferentDirection = (nsPhase % 4 < 2) !== (currentActiveNsPhase[suffix] % 4 < 2);
+            if (isDifferentDirection) {
+                if (now - lastPhaseTime[suffix] >= 10000) {
+                    lastPhaseTime[suffix] = now;
+                    currentActiveNsPhase[suffix] = nsPhase;
+                } else {
+                    // Hold current phase until 10 seconds have elapsed
+                    nsPhase = currentActiveNsPhase[suffix];
+                }
+            } else {
+                currentActiveNsPhase[suffix] = nsPhase;
+            }
+        }
 
         if (nsPhase % 4 < 2) {
             tlNorth.className = "traffic-light tl-north active-green";
@@ -414,36 +441,232 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    // ── Car Animation Control (Task 2.3b, 4.1) ─────────────
-    function setupCarsVisibility(density, isComparison) {
+    // ── Car Animation & Density Control (Task 2.3b, 4.1) ─
+    function updateVisualTrafficDensity() {
+        const density = getSelectedDensity();
+        const vehicles = getVehicleCount();
+        const isComparison = compareToggle ? compareToggle.checked : false;
+
+        // Determine effective density based on both controls
+        let effectiveDensity = density;
+        if (vehicles >= 250 || density === "high") {
+            effectiveDensity = "high";
+        } else if (vehicles < 80 || density === "low") {
+            effectiveDensity = "low";
+        }
+
         const suffixes = isComparison ? ["", "-base"] : [""];
         suffixes.forEach(suffix => {
             for (let i = 1; i <= 8; i++) {
-                const el = document.getElementById((suffix ? `car-base-${i}` : `car-${i}`));
+                const el = document.getElementById(suffix ? `car-base-${i}` : `car-${i}`);
                 if (el) {
-                    if (density === "low" && i !== 1 && i !== 3) el.style.display = "none";
-                    else if (density === "medium" && i > 4) el.style.display = "none";
-                    else el.style.display = "flex";
+                    if (effectiveDensity === "low") {
+                        // Low: 2 cars
+                        el.style.display = (i === 1 || i === 3) ? "flex" : "none";
+                    } else if (effectiveDensity === "medium") {
+                        // Medium: 4 cars
+                        el.style.display = (i <= 4) ? "flex" : "none";
+                    } else {
+                        // High: all 8 cars
+                        el.style.display = "flex";
+                    }
                 }
             }
         });
+
+        // Update preview in footer if not actively streaming
+        if (!isRunning && vehiclesInRange) {
+            vehiclesInRange.textContent = vehicles;
+        }
+    }
+
+    let currentPpoPhases = null;
+    let currentBasePhases = null;
+    let carAnimFrameId = null;
+
+    function carAnimationLoop() {
+        if (isRunning) {
+            if (currentPpoPhases) updateCarStates(currentPpoPhases, "");
+            if (currentBasePhases) updateCarStates(currentBasePhases, "-base");
+            carAnimFrameId = requestAnimationFrame(carAnimationLoop);
+        }
     }
 
     function updateCarStates(tl_phases, suffix = "") {
         if (!tl_phases || Object.keys(tl_phases).length === 0) return;
         const phases = Object.values(tl_phases);
-        const nsPhase = phases[0] !== undefined ? phases[0] : 0;
-        const horizontalPaused = nsPhase % 4 < 2; 
+        const rawPhase = phases[0] !== undefined ? phases[0] : 0;
+        const nsPhase = currentActiveNsPhase[suffix] !== undefined ? currentActiveNsPhase[suffix] : rawPhase;
+        const horizontalRed = nsPhase % 4 < 2;  // NS green → horizontal red
+        const verticalRed = !horizontalRed;
 
-        for (let i = 1; i <= 8; i++) {
-            const car = document.getElementById(suffix ? `car-base-${i}` : `car-${i}`);
-            if (!car) continue;
-            const isHorizontal = (i === 1 || i === 2 || i === 3 || i === 5 || i === 6);
-            if (isHorizontal && horizontalPaused) car.classList.add("car-paused");
-            else if (isHorizontal && !horizontalPaused) car.classList.remove("car-paused");
-            else if (!isHorizontal && !horizontalPaused) car.classList.add("car-paused");
-            else if (!isHorizontal && horizontalPaused) car.classList.remove("car-paused");
+        // Find the simulation canvas to compute positions relative to intersection
+        const viewId = suffix ? "sim-view-base" : "sim-view-ppo";
+        const simView = document.getElementById(viewId);
+        const canvas = simView ? simView.querySelector('.simulation-canvas') : null;
+        if (!canvas) return;
+
+        const canvasRect = canvas.getBoundingClientRect();
+        const centerX = canvasRect.left + canvasRect.width * 0.5;
+        const centerY = canvasRect.top + canvasRect.height * 0.5;
+
+        // Geometry:
+        // Stop line is at ±42px from center (directly at the traffic light).
+        const stopLineDist = 42;
+        const carSpacing = 46; // Spacing between queued cars to prevent overlap
+
+        function getCarInfo(carId) {
+            const car = document.getElementById(suffix ? `car-base-${carId}` : `car-${carId}`);
+            if (!car || car.style.display === 'none') return null;
+            const rect = car.getBoundingClientRect();
+            return {
+                id: carId,
+                el: car,
+                cx: rect.left + rect.width / 2,
+                cy: rect.top + rect.height / 2
+            };
         }
+
+        // 1. EASTBOUND (Cars 1, 2, 5): Moving Left → Right along +X
+        const eastCars = [1, 2, 5].map(getCarInfo).filter(Boolean);
+        const eastStopLine = centerX - stopLineDist;
+
+        // Vehicles that reached or crossed the stop line are in/past the intersection: NEVER stop midway!
+        eastCars.filter(c => c.cx >= eastStopLine).forEach(c => c.el.classList.remove("car-paused"));
+
+        const eastApproaching = eastCars.filter(c => c.cx < eastStopLine);
+        if (!horizontalRed) {
+            // Signal green: keep flowing freely
+            eastApproaching.forEach(c => c.el.classList.remove("car-paused"));
+        } else {
+            // Signal red: sort approaching cars by distance to stop line (largest cx is closest)
+            eastApproaching.sort((a, b) => b.cx - a.cx);
+            let prevStoppedX = null;
+
+            eastApproaching.forEach((c, idx) => {
+                if (idx === 0) {
+                    // Lead car: stops only if right at the stop line
+                    if (c.cx >= eastStopLine - 4) {
+                        c.el.classList.add("car-paused");
+                        prevStoppedX = c.cx;
+                    } else {
+                        c.el.classList.remove("car-paused");
+                    }
+                } else {
+                    // Trailing car: only stops if the car in front has stopped AND within bumper distance
+                    if (prevStoppedX !== null && c.cx >= prevStoppedX - carSpacing) {
+                        c.el.classList.add("car-paused");
+                        prevStoppedX = c.cx;
+                    } else {
+                        c.el.classList.remove("car-paused");
+                    }
+                }
+            });
+        }
+
+        // 2. WESTBOUND (Cars 3, 6): Moving Right → Left along -X
+        const westCars = [3, 6].map(getCarInfo).filter(Boolean);
+        const westStopLine = centerX + stopLineDist;
+
+        westCars.filter(c => c.cx <= westStopLine).forEach(c => c.el.classList.remove("car-paused"));
+
+        const westApproaching = westCars.filter(c => c.cx > westStopLine);
+        if (!horizontalRed) {
+            westApproaching.forEach(c => c.el.classList.remove("car-paused"));
+        } else {
+            westApproaching.sort((a, b) => a.cx - b.cx);
+            let prevStoppedX = null;
+
+            westApproaching.forEach((c, idx) => {
+                if (idx === 0) {
+                    if (c.cx <= westStopLine + 4) {
+                        c.el.classList.add("car-paused");
+                        prevStoppedX = c.cx;
+                    } else {
+                        c.el.classList.remove("car-paused");
+                    }
+                } else {
+                    if (prevStoppedX !== null && c.cx <= prevStoppedX + carSpacing) {
+                        c.el.classList.add("car-paused");
+                        prevStoppedX = c.cx;
+                    } else {
+                        c.el.classList.remove("car-paused");
+                    }
+                }
+            });
+        }
+
+        // 3. NORTHBOUND (Cars 4, 7): Moving Bottom → Top along -Y
+        const northCars = [4, 7].map(getCarInfo).filter(Boolean);
+        const northStopLine = centerY + stopLineDist;
+
+        northCars.filter(c => c.cy <= northStopLine).forEach(c => c.el.classList.remove("car-paused"));
+
+        const northApproaching = northCars.filter(c => c.cy > northStopLine);
+        if (!verticalRed) {
+            northApproaching.forEach(c => c.el.classList.remove("car-paused"));
+        } else {
+            northApproaching.sort((a, b) => a.cy - b.cy);
+            let prevStoppedY = null;
+
+            northApproaching.forEach((c, idx) => {
+                if (idx === 0) {
+                    if (c.cy <= northStopLine + 4) {
+                        c.el.classList.add("car-paused");
+                        prevStoppedY = c.cy;
+                    } else {
+                        c.el.classList.remove("car-paused");
+                    }
+                } else {
+                    if (prevStoppedY !== null && c.cy <= prevStoppedY + carSpacing) {
+                        c.el.classList.add("car-paused");
+                        prevStoppedY = c.cy;
+                    } else {
+                        c.el.classList.remove("car-paused");
+                    }
+                }
+            });
+        }
+
+        // 4. SOUTHBOUND (Car 8): Moving Top → Bottom along +Y
+        const southCars = [8].map(getCarInfo).filter(Boolean);
+        const southStopLine = centerY - stopLineDist;
+
+        southCars.filter(c => c.cy >= southStopLine).forEach(c => c.el.classList.remove("car-paused"));
+
+        const southApproaching = southCars.filter(c => c.cy < southStopLine);
+        if (!verticalRed) {
+            southApproaching.forEach(c => c.el.classList.remove("car-paused"));
+        } else {
+            southApproaching.sort((a, b) => b.cy - a.cy);
+            let prevStoppedY = null;
+
+            southApproaching.forEach((c, idx) => {
+                if (idx === 0) {
+                    if (c.cy >= southStopLine - 4) {
+                        c.el.classList.add("car-paused");
+                        prevStoppedY = c.cy;
+                    } else {
+                        c.el.classList.remove("car-paused");
+                    }
+                } else {
+                    if (prevStoppedY !== null && c.cy >= prevStoppedY - carSpacing) {
+                        c.el.classList.add("car-paused");
+                        prevStoppedY = c.cy;
+                    } else {
+                        c.el.classList.remove("car-paused");
+                    }
+                }
+            });
+        }
+    }
+
+    // ── Phase Badge Color Helper ──────────────────────
+    function getPhaseBadgeClass(label) {
+        if (label.includes("Green")) return "badge-success";
+        if (label.includes("Yellow")) return "badge-warning";
+        if (label.includes("Red")) return "badge-danger";
+        return "badge-primary";
     }
 
     // ── Bar Chart Update ──────────────────────────────
@@ -451,7 +674,6 @@ document.addEventListener("DOMContentLoaded", function () {
         waitHistory.push(avgWait);
         if (waitHistory.length > 6) waitHistory.shift();
 
-        const bars = barChart.querySelectorAll(".bar.active-bar-ppo");
         const maxVal = Math.max(...waitHistory, 1);
 
         const wrappers = barChart.querySelectorAll(".bar-wrapper");
@@ -471,6 +693,41 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    // ── Trend Indicators ──────────────────────────────
+    function updateTrendIndicators(currentWait, currentThroughput) {
+        if (prevWait !== null && currentWait !== undefined) {
+            const waitDiff = currentWait - prevWait;
+            if (Math.abs(waitDiff) > 0.1) {
+                const pct = Math.abs((waitDiff / Math.max(prevWait, 0.1)) * 100).toFixed(0);
+                if (waitDiff < 0) {
+                    trendWait.className = "trend trend-good";
+                    trendWait.innerHTML = '<i class="fa-solid fa-arrow-turn-down"></i> <span>' + pct + '% lower</span>';
+                } else {
+                    trendWait.className = "trend trend-bad";
+                    trendWait.innerHTML = '<i class="fa-solid fa-arrow-turn-up"></i> <span>' + pct + '% higher</span>';
+                }
+                trendWait.style.visibility = "visible";
+            }
+        }
+        if (currentWait !== undefined) prevWait = currentWait;
+
+        if (prevThroughput !== null && currentThroughput !== undefined) {
+            const thrDiff = currentThroughput - prevThroughput;
+            if (Math.abs(thrDiff) > 0) {
+                const pct = Math.abs((thrDiff / Math.max(prevThroughput, 1)) * 100).toFixed(0);
+                if (thrDiff > 0) {
+                    trendThroughput.className = "trend trend-good";
+                    trendThroughput.innerHTML = '<i class="fa-solid fa-arrow-turn-up"></i> <span>+' + thrDiff + ' veh</span>';
+                } else {
+                    trendThroughput.className = "trend trend-bad";
+                    trendThroughput.innerHTML = '<i class="fa-solid fa-arrow-turn-down"></i> <span>' + thrDiff + ' veh</span>';
+                }
+                trendThroughput.style.visibility = "visible";
+            }
+        }
+        if (currentThroughput !== undefined) prevThroughput = currentThroughput;
+    }
+
     // ── Process SSE Event ────────────────────────────
     function processEvent(data) {
         if (data.error) {
@@ -487,12 +744,12 @@ document.addEventListener("DOMContentLoaded", function () {
         if (data.comparison) {
             // PPO Updates
             if (data.ppo.tl_phases) {
+                currentPpoPhases = data.ppo.tl_phases;
                 updateTrafficLights(data.ppo.tl_phases, "");
-                updateCarStates(data.ppo.tl_phases, "");
             }
             if (data.ppo.phase_label) {
                 phaseLabel.textContent = data.ppo.phase_label;
-                phaseLabel.className = "state-value badge " + (data.ppo.phase_label.includes("Green") ? "badge-success" : "badge-primary");
+                phaseLabel.className = "state-value badge " + getPhaseBadgeClass(data.ppo.phase_label);
             }
             if (data.ppo.queue_ns !== undefined) queueNS.textContent = data.ppo.queue_ns;
             if (data.ppo.queue_ew !== undefined) queueEW.textContent = data.ppo.queue_ew;
@@ -500,14 +757,15 @@ document.addEventListener("DOMContentLoaded", function () {
             if (data.ppo.avg_wait !== undefined) {
                 metricWait.innerHTML = data.ppo.avg_wait.toFixed(1) + '<small>s</small>';
                 updateBarChart(data.ppo.avg_wait);
+                updateTrendIndicators(data.ppo.avg_wait, data.ppo.throughput);
             }
             if (data.ppo.throughput !== undefined) metricThroughput.innerHTML = data.ppo.throughput + '<small> veh</small>';
             if (data.ppo.vehicle_count !== undefined) vehiclesInRange.textContent = data.ppo.vehicle_count;
 
             // Baseline Updates
             if (data.baseline.tl_phases) {
+                currentBasePhases = data.baseline.tl_phases;
                 updateTrafficLights(data.baseline.tl_phases, "-base");
-                updateCarStates(data.baseline.tl_phases, "-base");
             }
             if (data.baseline.phase_label) {
                 phaseLabelBase.textContent = data.baseline.phase_label;
@@ -527,12 +785,12 @@ document.addEventListener("DOMContentLoaded", function () {
         } else {
             // Single Updates
             if (data.tl_phases) {
+                currentPpoPhases = data.tl_phases;
                 updateTrafficLights(data.tl_phases, "");
-                updateCarStates(data.tl_phases, "");
             }
             if (data.phase_label) {
                 phaseLabel.textContent = data.phase_label;
-                phaseLabel.className = "state-value badge " + (data.phase_label.includes("Green") ? "badge-success" : "badge-primary");
+                phaseLabel.className = "state-value badge " + getPhaseBadgeClass(data.phase_label);
             }
             if (data.queue_ns !== undefined) queueNS.textContent = data.queue_ns;
             if (data.queue_ew !== undefined) queueEW.textContent = data.queue_ew;
@@ -540,6 +798,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (data.avg_wait !== undefined) {
                 metricWait.innerHTML = data.avg_wait.toFixed(1) + '<small>s</small>';
                 updateBarChart(data.avg_wait);
+                updateTrendIndicators(data.avg_wait, data.throughput);
             }
             if (data.throughput !== undefined) metricThroughput.innerHTML = data.throughput + '<small> veh</small>';
             if (data.vehicle_count !== undefined) vehiclesInRange.textContent = data.vehicle_count;
@@ -559,12 +818,19 @@ document.addEventListener("DOMContentLoaded", function () {
         if (isRunning) return;
         isRunning = true;
 
+        currentPpoPhases = null;
+        currentBasePhases = null;
+        lastPhaseTime = { "": 0, "-base": 0 };
+        currentActiveNsPhase = { "": 0, "-base": 0 };
+        if (carAnimFrameId) cancelAnimationFrame(carAnimFrameId);
+        carAnimFrameId = requestAnimationFrame(carAnimationLoop);
+
         const density = getSelectedDensity();
         const vehicles = getVehicleCount();
         const mode = compareToggle.checked ? "comparison" : "single";
 
         // Layout UI
-        setupCarsVisibility(density, mode === "comparison");
+        updateVisualTrafficDensity();
         if (mode === "comparison") {
             simViewBase.style.display = "flex";
             simTitlePpo.style.display = "block";
@@ -594,6 +860,8 @@ document.addEventListener("DOMContentLoaded", function () {
         liveIndicator.classList.add("active");
 
         waitHistory = [];
+        prevWait = null;
+        prevThroughput = null;
 
         const url = `/stream_simulation?density=${density}&vehicles=${vehicles}&mode=${mode}`;
         eventSource = new EventSource(url);
@@ -622,6 +890,15 @@ document.addEventListener("DOMContentLoaded", function () {
             eventSource.close();
             eventSource = null;
         }
+
+        if (carAnimFrameId) {
+            cancelAnimationFrame(carAnimFrameId);
+            carAnimFrameId = null;
+        }
+        currentPpoPhases = null;
+        currentBasePhases = null;
+        // Resume all cars for smooth idle state
+        document.querySelectorAll('.vehicle').forEach(c => c.classList.remove('car-paused'));
 
         runBtn.innerHTML = '<i class="fa-solid fa-play"></i> Run Simulation';
         runBtn.disabled = false;
@@ -757,8 +1034,55 @@ document.addEventListener("DOMContentLoaded", function () {
             progressContainer.style.display = "none";
             progressFill.style.width = "0%";
             progressText.textContent = "0%";
+
+            trendWait.style.visibility = "hidden";
+            trendWait.innerHTML = '<i class="fa-solid fa-arrow-turn-down"></i> <span>—</span>';
+            trendThroughput.style.visibility = "hidden";
+            trendThroughput.innerHTML = '<i class="fa-solid fa-arrow-turn-up"></i> <span>—</span>';
+
+            updateVisualTrafficDensity();
         });
     }
+
+    // ── Input Listeners for Real-time Traffic Density Update ──
+    document.querySelectorAll('input[name="density"]').forEach(radio => {
+        radio.addEventListener("change", function () {
+            const countInput = document.getElementById("vehicle-count");
+            if (countInput) {
+                if (this.value === "low" && parseInt(countInput.value) > 100) countInput.value = "60";
+                else if (this.value === "medium" && (parseInt(countInput.value) < 100 || parseInt(countInput.value) > 250)) countInput.value = "150";
+                else if (this.value === "high" && parseInt(countInput.value) < 250) countInput.value = "500";
+            }
+            updateVisualTrafficDensity();
+        });
+    });
+
+    const vehicleCountInput = document.getElementById("vehicle-count");
+    if (vehicleCountInput) {
+        vehicleCountInput.addEventListener("input", function () {
+            const val = parseInt(this.value) || 0;
+            if (val >= 250) {
+                const highRadio = document.getElementById("density-high");
+                if (highRadio) highRadio.checked = true;
+            } else if (val < 80) {
+                const lowRadio = document.getElementById("density-low");
+                if (lowRadio) lowRadio.checked = true;
+            } else {
+                const medRadio = document.getElementById("density-med");
+                if (medRadio) medRadio.checked = true;
+            }
+            updateVisualTrafficDensity();
+        });
+    }
+
+    if (compareToggle) {
+        compareToggle.addEventListener("change", function () {
+            updateVisualTrafficDensity();
+        });
+    }
+
+    // Initialize traffic density display on load
+    updateVisualTrafficDensity();
 
 });
 </script>

@@ -3,7 +3,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 from stable_baselines3 import PPO
 from sumo_gym_env import SumoGymEnv
-import traci
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "models", "ppo_sumo_v5_final.zip")
@@ -14,13 +13,14 @@ N_EVAL_EPS = 20
 
 
 # =========================================================
-# 🔹 COMMON WAITING TIME FUNCTION (IMPORTANT FIX)
+# 🔹 COMMON WAITING TIME FUNCTION
 # =========================================================
-def get_avg_wait():
-    vehicles = traci.vehicle.getIDList()
+def get_avg_wait(conn):
+    """Get average waiting time using a specific TraCI connection."""
+    vehicles = conn.vehicle.getIDList()
     if not vehicles:
         return None
-    return np.mean([traci.vehicle.getWaitingTime(v) for v in vehicles])
+    return np.mean([conn.vehicle.getWaitingTime(v) for v in vehicles])
 
 
 # =========================================================
@@ -30,9 +30,9 @@ def run_baseline(n_episodes=N_EVAL_EPS):
     print(f"\n[INFO] Running baseline ({n_episodes} episodes)...")
 
     results = []
+    env = SumoGymEnv(label="eval_baseline")
 
     for ep in range(n_episodes):
-        env = SumoGymEnv()
         obs, _ = env.reset()
 
         done = False
@@ -44,11 +44,14 @@ def run_baseline(n_episodes=N_EVAL_EPS):
             obs, reward, term, trunc, info = env.step(action)
             done = term or trunc
 
-            w = get_avg_wait()
+            w = get_avg_wait(env.conn)
             if w is not None:
                 waits.append(w)
 
-            throughput += traci.simulation.getArrivedNumber()
+            try:
+                throughput += env.conn.simulation.getArrivedNumber()
+            except Exception:
+                pass
 
         results.append({
             "wait_series": waits,
@@ -58,7 +61,7 @@ def run_baseline(n_episodes=N_EVAL_EPS):
 
         print(f"  Baseline ep {ep+1}: wait={results[-1]['avg_wait']:.2f}s | throughput={throughput}")
 
-        env.close()
+    env.close()
 
     avg = {
         "avg_wait": np.mean([r["avg_wait"] for r in results]),
@@ -75,7 +78,7 @@ def run_agent(n_episodes=N_EVAL_EPS):
     print(f"\n[INFO] Running PPO agent ({n_episodes} episodes)...")
 
     model = PPO.load(MODEL_PATH)
-    env = SumoGymEnv()
+    env = SumoGymEnv(label="eval_ppo")
 
     results = []
 
@@ -92,11 +95,14 @@ def run_agent(n_episodes=N_EVAL_EPS):
                 obs, reward, term, trunc, info = env.step(action)
                 done = term or trunc
 
-                w = get_avg_wait()
+                w = get_avg_wait(env.conn)
                 if w is not None:
                     waits.append(w)
 
-                throughput += traci.simulation.getArrivedNumber()
+                try:
+                    throughput += env.conn.simulation.getArrivedNumber()
+                except Exception:
+                    pass
 
             results.append({
                 "wait_series": waits,

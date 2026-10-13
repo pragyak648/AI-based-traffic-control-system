@@ -3,6 +3,11 @@ traci_connection.py
 -------------------
 Phase 2: TraCI Connection — Live SUMO ↔ Python Bridge
 
+⚠️  DEPRECATED: This module is kept for reference only.
+    Use `sumo_gym_env.py` (SumoGymEnv) for all RL training and
+    dashboard simulation. SumoGymEnv provides a Gymnasium-compatible
+    API with labeled TraCI connections and frame-stacked observations.
+
 This script:
 1. Connects Python to a running SUMO simulation via TraCI
 2. Reads real-time traffic state (speeds, queues, waiting times)
@@ -16,10 +21,10 @@ REQUIREMENTS:
 USAGE:
     python traci_connection.py
 
-FILES NEEDED in C:\\Traffic Controll\\ :
-    - map.net.xml       (your network file — rename map.net → map.net.xml if needed)
-    - newRoutes.rou.xml (your routes file — rename newRoutes.rou → newRoutes.rou.xml)
-    - simulation.sumocfg (your SUMO config)
+FILES NEEDED (relative to project root):
+    - MANITmap_with_tls.net.xml  (network file with traffic lights)
+    - routes.xml                 (vehicle routes)
+    - simulation.sumocfg         (SUMO config)
 """
 
 import os
@@ -114,7 +119,7 @@ class SumoEnvironment:
         self.sumolib = sumolib
 
         print(f"[INFO] SumoEnvironment initialized")
-        print(f"  Config   : {config_file}")
+        print(f"  Config   : {self.config_file}")
         print(f"  Max steps: {max_steps}")
         print(f"  GUI      : {use_gui}")
 

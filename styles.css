@@ -781,3 +781,301 @@ body {
         max-width: 300px;
     }
 }
+
+/* === Extra Vehicle Animations (Task 4.1) === */
+.car-5 { top: calc(50% + 5px); left: 5%; color: #6366F1; animation: driveRight 4.5s linear infinite 1.2s; }
+.car-6 { top: calc(50% - 35px); right: 10%; color: #EC4899; animation: driveLeft 3.5s linear infinite 0.8s; }
+.car-7 { bottom: 30%; left: calc(50% + 5px); color: #14B8A6; animation: driveUp 4s linear infinite 1s; }
+.car-8 { left: calc(50% - 35px); color: #8B5CF6; animation: driveDown 4.5s linear infinite 0.5s; }
+
+@keyframes driveDown { 0% { top: -10%; } 100% { top: 110%; } }
+
+/* === Badge Variants === */
+.badge-danger {
+    background: var(--danger-bg);
+    color: #B42318;
+}
+
+.badge-primary {
+    background: rgba(0, 102, 255, 0.12);
+    color: var(--secondary);
+}
+
+/* === Active Bar for PPO Chart === */
+.active-bar-ppo {
+    background: linear-gradient(180deg, var(--secondary) 0%, var(--accent) 100%);
+}
+.active-bar-ppo:hover {
+    background: linear-gradient(180deg, var(--secondary-hover) 0%, var(--secondary) 100%);
+}
+
+/* === Small Button Modifier === */
+.text-muted {
+    color: var(--text-muted);
+}
+
+.btn-sm {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    border-radius: 6px;
+}
+
+/* === Trend Indicators === */
+.trend-bad {
+    color: var(--danger);
+}
+
+/* === Toggle Switch === */
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 20px;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.switch .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #ccc;
+    transition: 0.4s;
+    border-radius: 34px;
+}
+
+.switch .slider .slider-before {
+    position: absolute;
+    height: 16px;
+    width: 16px;
+    left: 2px;
+    bottom: 2px;
+    background-color: white;
+    transition: 0.4s;
+    border-radius: 50%;
+    display: block;
+}
+
+.switch input:checked + .slider {
+    background-color: var(--secondary);
+}
+
+.switch input:checked + .slider .slider-before {
+    transform: translateX(20px);
+}
+
+.switch input:focus + .slider {
+    box-shadow: 0 0 2px var(--secondary);
+}
+
+/* === Dark Mode Theme (Task 4.4) === */
+body.dark-mode {
+    --bg-color: #0F172A;
+    --card-bg: #1E293B;
+    --text-main: #F1F5F9;
+    --text-muted: #94A3B8;
+    --border-color: #334155;
+    --glass-border: rgba(255, 255, 255, 0.05);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.2);
+    --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.3), 0 2px 4px -2px rgba(0,0,0,0.2);
+    --shadow-lg: 0 12px 24px -4px rgba(0, 102, 255, 0.15);
+}
+
+body.dark-mode .glass-card {
+    background: rgba(30, 41, 59, 0.95);
+    backdrop-filter: blur(12px);
+}
+
+body.dark-mode .hero {
+    background: linear-gradient(135deg, #0B1120 0%, #1E3A5F 50%, #0A2540 100%);
+}
+
+body.dark-mode .btn-primary {
+    background-color: var(--secondary);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0, 102, 255, 0.3);
+}
+
+body.dark-mode .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 6px 16px rgba(0, 102, 255, 0.45);
+}
+
+body.dark-mode .btn-secondary {
+    background-color: #334155;
+    color: #CBD5E1;
+}
+
+body.dark-mode .btn-secondary:hover {
+    background-color: #475569;
+}
+
+body.dark-mode .segmented-control {
+    background: #0F172A;
+    border-color: #475569;
+}
+
+body.dark-mode .segmented-control input[type="radio"]:checked + label {
+    background: #334155;
+    color: var(--accent);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+
+body.dark-mode .segmented-control label {
+    color: #94A3B8;
+}
+
+body.dark-mode .input-with-icon input {
+    background: #0F172A;
+    border-color: #475569;
+    color: #F1F5F9;
+}
+
+body.dark-mode .input-with-icon input:focus {
+    border-color: var(--accent);
+}
+
+body.dark-mode .simulation-canvas {
+    background: #0F172A;
+}
+
+body.dark-mode .road-horizontal {
+    background-color: #334155;
+    background-image: linear-gradient(to right, #334155 50%, #94A3B8 50%);
+}
+
+body.dark-mode .road-vertical {
+    background-color: #334155;
+    background-image: linear-gradient(to bottom, #334155 50%, #94A3B8 50%);
+}
+
+body.dark-mode .traffic-light {
+    background: #0F172A;
+    box-shadow: 0 0 8px rgba(0,0,0,0.4);
+}
+
+body.dark-mode .stat-pill {
+    background: #0F172A;
+    border-color: #475569;
+    color: #94A3B8;
+}
+
+body.dark-mode .metric-box {
+    background: #0F172A;
+    border-color: #475569;
+}
+
+body.dark-mode .metric-value {
+    color: #F1F5F9;
+}
+
+body.dark-mode .bar {
+    background-color: #475569;
+}
+
+body.dark-mode .bar:hover {
+    background-color: var(--secondary);
+}
+
+body.dark-mode .active-bar-ppo {
+    background: linear-gradient(180deg, var(--accent) 0%, var(--secondary) 100%);
+}
+
+body.dark-mode .ai-decision-box {
+    background: linear-gradient(to right, rgba(0, 229, 255, 0.06), transparent);
+    border-left-color: var(--accent);
+}
+
+body.dark-mode .ai-decision-box h3 {
+    color: var(--accent);
+}
+
+body.dark-mode .decision-content strong {
+    color: #F1F5F9;
+}
+
+body.dark-mode .card-header {
+    border-bottom-color: #334155;
+}
+
+body.dark-mode .card-header h2 {
+    color: #F1F5F9;
+}
+
+body.dark-mode .card-header h2 i {
+    color: var(--accent);
+}
+
+body.dark-mode .history-header:hover {
+    background: #0F172A;
+}
+
+body.dark-mode .history-table thead {
+    background: #0F172A;
+}
+
+body.dark-mode .history-table th {
+    color: #94A3B8;
+    border-bottom-color: #475569;
+}
+
+body.dark-mode .history-table td {
+    border-bottom-color: #334155;
+    color: #F1F5F9;
+}
+
+body.dark-mode .history-table tbody tr:hover {
+    background: rgba(0, 229, 255, 0.04);
+}
+
+body.dark-mode .empty-row td {
+    color: #64748B;
+}
+
+body.dark-mode .badge-success {
+    background: rgba(18, 183, 106, 0.15);
+    color: #34D399;
+}
+
+body.dark-mode .badge-warning {
+    background: rgba(247, 144, 9, 0.15);
+    color: #FBBF24;
+}
+
+body.dark-mode .badge-danger {
+    background: rgba(240, 68, 56, 0.15);
+    color: #F87171;
+}
+
+body.dark-mode .badge-primary {
+    background: rgba(0, 102, 255, 0.15);
+    color: #60A5FA;
+}
+
+body.dark-mode .live-indicator {
+    background: #0F172A;
+    color: #64748B;
+}
+
+body.dark-mode .live-indicator.active {
+    background: rgba(240, 68, 56, 0.12);
+}
+
+body.dark-mode .state-row {
+    border-bottom-color: #334155;
+}
+
+body.dark-mode .switch .slider {
+    background-color: #475569;
+}
+
+body.dark-mode .chart-axis {
+    background: #475569;
+}
+
+body.dark-mode .progress-bar {
+    background: rgba(255, 255, 255, 0.08);
+}

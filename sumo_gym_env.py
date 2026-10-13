@@ -42,7 +42,7 @@ CONFIG = {
     "max_steps":   900,
     "delta_time":  5,
     "yellow_time": 3,
-    "min_green":   15,
+    "min_green":   10,
     "use_gui":     False,
     "frame_stack": 4,
     "scale":       1.0,
@@ -271,15 +271,23 @@ class SumoGymEnv(gym.Env):
     # ACTION
     # ─────────────────────────────────────────────────────────
     def _apply_action(self, actions):
+        min_green = self.cfg.get("min_green", 10)
         for i, tl in enumerate(self.tl_ids):
             action = int(actions[i])
             cur_phase = self.conn.trafficlight.getPhase(tl)
             new_phase = action % self.phase_counts[i]
 
-            if new_phase != cur_phase and self.green_timer[tl] >= self.cfg["min_green"]:
-                self.conn.trafficlight.setPhase(tl, new_phase)
-                self.green_timer[tl] = 0
+            # Require minimum time of 10s before switching phases
+            if new_phase != cur_phase:
+                if self.green_timer[tl] >= min_green:
+                    self.conn.trafficlight.setPhase(tl, new_phase)
+                    self.green_timer[tl] = 0
+                else:
+                    # Actively hold the current phase so SUMO internal timer does not switch prematurely
+                    self.conn.trafficlight.setPhase(tl, cur_phase)
+                    self.green_timer[tl] += self.cfg["delta_time"]
             else:
+                self.conn.trafficlight.setPhase(tl, cur_phase)
                 self.green_timer[tl] += self.cfg["delta_time"]
 
     # ─────────────────────────────────────────────────────────

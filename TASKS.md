@@ -56,10 +56,10 @@
 
 | Status | ID | Task | File(s) |
 |---|---|---|---|
-| ⬜ | 4.1 | Add car-5 to car-8 animated vehicles, show/hide by density | `index.html`, `styles.css` |
-| ⬜ | 4.2 | Baseline comparison mode (PPO vs. random) side-by-side | `app.py`, `index.html` |
-| ⬜ | 4.3 | Export results to CSV from dashboard | `app.py`, `index.html` |
-| ⬜ | 4.4 | Dark mode toggle | `styles.css`, `index.html` |
+| ✅ | 4.1 | Add car-5 to car-8 animated vehicles, show/hide by density | `index.html`, `styles.css` |
+| ✅ | 4.2 | Baseline comparison mode (PPO vs. random) side-by-side | `app.py`, `index.html` |
+| ✅ | 4.3 | Export results to CSV from dashboard | `app.py`, `index.html` |
+| ✅ | 4.4 | Dark mode toggle | `styles.css`, `index.html` |
 
 ---
 
@@ -70,8 +70,8 @@
 | Phase 1 — Critical | 7 | 7 | 0 |
 | Phase 2 — Live Dashboard | 12 | 12 | 0 |
 | Phase 3 — UX Polish | 7 | 7 | 0 |
-| Phase 4 — Optional | 4 | 0 | 4 |
-| **Total** | **30** | **26** | **4** |
+| Phase 4 — Optional | 4 | 4 | 0 |
+| **Total** | **30** | **30** | **0** |
 
 ---
 
